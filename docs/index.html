@@ -1,0 +1,2661 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF7F2">
+<meta name="description" content="원두, 레시피, 추출 타이머, 테이스팅 노트를 한곳에 남기는 오프라인 커피 기록 앱">
+<meta name="application-name" content="브루잉 노트">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="브루잉 노트">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="icon" href="./icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>브루잉 노트</title>
+<style>
+:root{
+  --bg:#FAF7F2; --card:#FFFFFF; --ink:#2C221E; --sub:#6F6059; --crema:#A66E38; --crema-deep:#85542A;
+  --crema-soft:#F5EADD; --line:#E8E0D5; --ice:#E6F1F6; --ice-ink:#2D6078; --danger:#A8432F;
+  --side:232px; --safe-top:env(safe-area-inset-top,0px); --top:calc(56px + var(--safe-top)); --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px;line-height:1.5;overflow-x:hidden;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--crema);outline-offset:2px}
+svg{display:block}
+
+/* 레이아웃 */
+.topbar{position:fixed;inset:0 0 auto 0;height:var(--top);display:flex;align-items:center;gap:6px;padding:var(--safe-top) 10px 0;background:rgba(250,247,242,.96);border-bottom:1px solid var(--line);z-index:20;transition:left .25s ease}
+.menu-btn{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;font-size:21px}
+.menu-btn:hover{background:var(--crema-soft)}
+.topbar h1{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.sidebar{position:fixed;top:0;bottom:0;left:0;width:var(--side);background:var(--card);border-right:1px solid var(--line);padding:calc(20px + var(--safe-top)) 12px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;display:flex;flex-direction:column;gap:4px;z-index:40;transform:translateX(-100%);visibility:hidden;transition:transform .25s ease,visibility .25s}
+.brand{font-size:13px;font-weight:700;letter-spacing:.14em;color:var(--crema-deep);padding:4px 12px 18px}
+.nav{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;border-radius:12px;text-align:left;color:var(--sub);font-weight:600}
+.nav:hover{background:var(--bg)}
+.nav[aria-current="page"]{background:var(--crema-soft);color:var(--ink)}
+.side-note{margin-top:auto;font-size:12px;color:var(--sub);padding:0 12px}
+.side-link{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:12px;color:var(--sub);text-underline-offset:3px}
+.side-link:hover{color:var(--crema-deep)}
+.backdrop{position:fixed;inset:0;background:rgba(44,34,30,.4);z-index:30;opacity:0;pointer-events:none;transition:opacity .25s}
+body.drawer-open .sidebar{transform:none;visibility:visible;box-shadow:8px 0 32px rgba(44,34,30,.18)}
+body.drawer-open .backdrop{opacity:1;pointer-events:auto}
+body.drawer-open{overflow:hidden}
+main{padding:calc(var(--top) + 16px) 16px calc(40px + env(safe-area-inset-bottom));transition:margin-left .25s ease}
+.view{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+@media (min-width:900px){
+  .sidebar{transform:none;visibility:visible}
+  .topbar{left:var(--side)}
+  main{margin-left:var(--side);padding-left:32px;padding-right:32px}
+  .backdrop{display:none}
+  body.collapsed .sidebar{transform:translateX(-100%);visibility:hidden}
+  body.collapsed .topbar{left:0}
+  body.collapsed main{margin-left:0}
+}
+
+/* 공통 요소 */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card h2{font-size:13px;color:var(--crema-deep);letter-spacing:.04em;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.full{grid-column:1/-1}
+.field{min-width:0}
+.field>label,.label{display:block;font-size:12.5px;font-weight:600;color:var(--sub);margin-bottom:6px}
+input[type=text],input[type=number],input[type=search],input[type=date],select,textarea{width:100%;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:10px 12px;font-size:16px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+textarea{min-height:104px;resize:vertical;line-height:1.55}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--crema);box-shadow:0 0 0 3px var(--crema-soft)}
+.recent{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.recent:empty{display:none}
+.mini{min-height:36px;max-width:100%;padding:4px 12px;border:1px solid var(--line);border-radius:99px;background:var(--bg);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini:hover{border-color:var(--crema)}
+.btn{min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.btn:hover{border-color:var(--crema)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.accent{background:var(--crema-deep);border-color:var(--crema-deep);color:#fff}
+.btn.danger{color:var(--danger)}
+.pill{display:inline-flex;align-items:center;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill.ratio{background:var(--crema-soft);color:var(--crema-deep)}
+.pill.ice{background:var(--ice);color:var(--ice-ink)}
+.pill.hot{background:#F8E8E1;color:#97432B}
+.pill.best{background:var(--ink);color:#F7E7CF;letter-spacing:.08em;font-size:11px}
+
+/* 가이드 배너 */
+.guide{background:var(--crema-soft);border:1px solid #E5D2BC;border-radius:var(--radius);padding:8px 8px 8px 16px}
+.guide-head{display:flex;align-items:center;gap:4px}
+.guide-head strong{flex:1;min-width:0;font-size:14px}
+.icon-btn{min-width:44px;min-height:44px;border-radius:10px;font-size:13px;font-weight:600;color:var(--sub);flex:none}
+.icon-btn:hover{background:rgba(255,255,255,.7)}
+.guide-body{padding:2px 8px 8px 0}
+.steps{list-style:none}
+.steps li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;padding:5px 8px;border-radius:8px;font-size:13.5px}
+.steps li b{font-variant-numeric:tabular-nums;color:var(--crema-deep)}
+.steps li.now{background:#fff;box-shadow:inset 3px 0 0 var(--crema)}
+.tip{font-size:12.5px;color:var(--sub);margin-top:6px;padding:0 8px;white-space:pre-wrap}
+
+/* 타이머 */
+.timer{position:sticky;top:calc(var(--top) + 8px);z-index:10;padding:12px 14px;box-shadow:0 6px 18px rgba(44,34,30,.06)}
+.timer-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.clock{display:flex;align-items:center;gap:10px;margin-right:auto}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+.running .dot{background:var(--crema);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(166,110,56,.45);opacity:.75}50%{box-shadow:0 0 0 8px rgba(166,110,56,0);opacity:1}}
+#clock{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.2}
+.timer-btns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
+.timer-btns .btn{padding:0 4px;font-size:13.5px;min-height:44px}
+@media (min-width:600px){.timer-btns{width:auto;grid-template-columns:repeat(4,auto)}.timer-btns .btn{padding:0 14px}}
+.next{font-size:13px;color:var(--crema-deep);font-weight:600;margin-top:8px}
+.laps{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;max-height:128px;overflow-y:auto}
+.laps:empty{display:none}
+.tag{font-size:12px;padding:2px 9px;border-radius:7px;background:var(--bg);border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lap{display:inline-flex;align-items:center;gap:2px;padding:2px 5px 2px 1px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:12px;color:var(--sub)}
+.lap .tag{border:0;color:var(--ink);font-weight:600;padding:2px 3px}
+.lap input[type=number]{width:54px;min-height:34px;padding:2px 4px;border-radius:8px;text-align:right;-moz-appearance:textfield;appearance:textfield}
+.lap input::-webkit-inner-spin-button,.lap input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+@media (max-height:500px){.timer{position:static}}
+
+/* 핫/아이스, 비율 */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px;margin-bottom:14px}
+.seg button{min-height:42px;border-radius:10px;font-weight:700;color:var(--sub)}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(44,34,30,.14)}
+.seg button[data-mode="ice"][aria-pressed="true"]{background:var(--ice);color:var(--ice-ink)}
+.reveal{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .3s ease,opacity .25s,visibility .3s}
+.reveal>div{overflow:hidden;min-height:0}
+.reveal .inner{padding:14px 3px 3px}
+.reveal.open{grid-template-rows:1fr;opacity:1;visibility:visible}
+.ratios{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ratios .pill{font-size:14px;padding:5px 14px}
+
+/* 별점 */
+.rating{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.stars{display:inline-flex;vertical-align:middle}
+.star{position:relative;width:18px;height:18px;flex:none}
+.star svg{width:18px;height:18px;fill:#E4DACD}
+.star i{position:absolute;inset:0 auto 0 0;overflow:hidden;width:0}
+.star i svg{fill:var(--crema)}
+#starInput{touch-action:pan-y;cursor:pointer;user-select:none;-webkit-user-select:none;border-radius:8px}
+#starInput .star{width:48px;height:48px}
+#starInput .star svg{width:48px;height:48px;padding:3px}
+.rating-side{display:flex;align-items:center;gap:6px}
+.rating-side output{min-width:62px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.step-btn{width:44px;height:44px;border:1px solid var(--line);border-radius:12px;font-size:20px;background:#fff}
+.hint{font-size:12px;color:var(--sub);margin-top:4px}
+
+/* 테이스팅 칩 */
+.flavors{display:flex;flex-wrap:wrap;gap:8px}
+.flavor-set{display:grid;gap:14px}
+.flavor-name{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--sub);margin-bottom:7px}
+.flavor-name::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--fc);border:1.5px solid var(--fb)}
+.flavor{min-height:40px;padding:0 15px;border-radius:99px;border:1px solid var(--fb);background:#fff;font-size:14px}
+.flavor[aria-pressed="true"],.fl{background:var(--fc);font-weight:700;color:var(--ink)}
+.fl{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
+
+.flavor-guide{margin-top:10px;min-height:38px;padding:8px 12px;border-radius:10px;background:var(--bg);font-size:12.5px;color:var(--sub);line-height:1.6}
+.flavor-guide b{color:var(--crema-deep);margin-right:6px}
+.tooltip{position:fixed;left:0;top:0;width:max-content;max-width:min(270px,calc(100vw - 24px));background:var(--ink);color:#fff;padding:9px 12px;border-radius:10px;font-size:12.5px;line-height:1.55;box-shadow:0 8px 22px rgba(44,34,30,.22);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .15s,visibility .15s;z-index:50}
+.tooltip.show{opacity:1;visibility:visible}
+
+.editing{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 6px 16px;border:1px dashed var(--crema);border-radius:12px;font-weight:600;font-size:14px}
+.actions{display:grid;grid-template-columns:auto 1fr;gap:10px}
+
+/* 히스토리 */
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.count{font-size:13px;color:var(--sub)}
+.data-wrap{position:relative}
+.menu{position:absolute;right:0;top:calc(100% + 6px);width:230px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(44,34,30,.14);padding:6px;z-index:15}
+.menu button{display:block;width:100%;min-height:44px;padding:0 12px;text-align:left;border-radius:9px;font-weight:600}
+.menu button:hover{background:var(--crema-soft)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.controls input[type=search]{flex:1 1 100%}
+.controls select{width:auto;flex:0 0 auto}
+.switch{display:flex;align-items:center;gap:8px;min-height:46px;margin-left:auto;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.track{width:44px;height:26px;border-radius:99px;background:#D8CEC1;position:relative;transition:background .2s;flex:none}
+.track::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch input:checked+.track{background:var(--crema-deep)}
+.switch input:checked+.track::after{transform:translateX(18px)}
+.switch input:focus-visible+.track{outline:2px solid var(--crema);outline-offset:2px}
+@media (min-width:640px){.controls{flex-wrap:nowrap}.controls input[type=search]{flex:1 1 auto}}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.item.open{border-color:#CDB89E}
+.summary{display:block;width:100%;text-align:left;padding:14px 16px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.row+.row{margin-top:8px}
+.bean{font-size:16px;font-weight:700;margin-right:auto;min-width:0}
+.score{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px}
+.unrated{font-size:12.5px;color:var(--sub);border:1px dashed var(--line);padding:1px 9px;border-radius:99px}
+.date{font-size:12.5px;color:var(--sub);margin-left:auto;font-variant-numeric:tabular-nums}
+.detail{padding:0 16px 16px;border-top:1px solid var(--line)}
+.params{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 0}
+@media (min-width:600px){.params{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.params dt{font-size:12px;color:var(--sub)}
+.params dd{font-weight:600}
+.block{padding:12px 0;border-top:1px solid var(--line)}
+.block .label{margin-bottom:8px}
+.memo{white-space:pre-wrap}
+.item-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:6px}
+.item-actions .accent{grid-column:1/-1}
+@media (min-width:600px){.item-actions{grid-template-columns:1fr auto auto}.item-actions .accent{grid-column:auto}}
+.empty{text-align:center;color:var(--sub);padding:48px 16px;border:1px dashed var(--line);border-radius:var(--radius)}
+
+/* 프리셋 */
+.filters{display:flex;flex-wrap:wrap;gap:8px}
+.filter{min-height:42px;padding:0 15px;border-radius:99px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:14px}
+.filter[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.filter{flex:none;white-space:nowrap}
+@media (max-width:599px){.filters{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:3px 16px;scrollbar-width:none}.filters::-webkit-scrollbar{display:none}}
+.preset h3{font-size:16.5px;letter-spacing:-.01em}
+.source{font-size:12.5px;color:var(--sub);margin-top:2px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:14px 0}
+@media (min-width:640px){.nums{grid-template-columns:repeat(5,minmax(0,1fr))}.nums div:last-child{grid-column:auto!important}}
+.nums div{background:var(--bg);padding:8px;text-align:center}
+.nums div:last-child{grid-column:span 2}
+.nums small{display:block;font-size:11px;color:var(--sub)}
+.nums b{font-size:13.5px}
+.preset .btn{width:100%;margin-top:12px}
+
+.row-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.row-btns .btn{flex:1 1 140px}
+.preset-head{display:flex;align-items:flex-start;gap:8px}
+.preset-head>div:first-child{flex:1;min-width:0}
+.pill.mine{background:var(--ink);color:#F7E7CF;font-size:11px;margin-left:6px;vertical-align:middle}
+.text-danger{color:var(--danger)}
+
+/* 자동 백업 뱃지 */
+.sync{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:6px 14px;border-radius:12px;border:1px solid #CBD6BF;background:#EEF3E8;color:#4F6340;font-size:13px;font-weight:600;text-align:left}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.sync.warn{border-color:#E5D2BC;background:var(--crema-soft);color:var(--crema-deep)}
+.sync.error{border-color:#E9C9C0;background:#F8E8E1;color:var(--danger)}
+
+/* 바로가기 */
+.sec{display:flex;flex-direction:column;gap:14px}
+.sec+.sec{margin-top:22px;padding-top:30px;border-top:1px solid var(--line)}
+.section-title{font-size:19px;font-weight:800;letter-spacing:-.03em;line-height:1.35}
+.links{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:600px){.links.two{grid-template-columns:repeat(2,minmax(0,1fr))}.links.two .link:last-child:nth-child(odd){grid-column:1/-1}}
+.link{display:flex;align-items:stretch;background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;transition:border-color .2s}
+.link:hover{border-color:var(--crema)}
+.link a{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:18px;color:inherit;text-decoration:none}
+.link a:focus-visible,.link button:focus-visible{outline-offset:-3px}
+.link-mark{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--crema-soft);color:var(--crema-deep);font-size:17px;font-weight:800}
+.link-text{flex:1;min-width:0}
+.link b{display:block;font-size:16.5px;letter-spacing:-.02em;line-height:1.35}
+.link small{display:block;font-size:13.5px;color:var(--sub);line-height:1.6;margin-top:4px}
+.link-go{flex:none;color:var(--crema);font-size:16px}
+.link .icon-btn{border-radius:0;padding:0 14px;border-left:1px solid var(--line)}
+.link .icon-btn:hover{color:var(--danger)}
+
+/* 매거진 카드 */
+.ghost{flex:none;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:99px;font-size:13px;font-weight:600;color:var(--sub);white-space:nowrap}
+.ghost:hover,.ghost[aria-expanded="true"]{border-color:var(--crema);color:var(--crema-deep)}
+.mag{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.mag-card{position:relative;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}
+.mag-card a{position:relative;z-index:1;display:flex;flex-direction:column;height:100%;min-height:196px;padding:20px;color:inherit;text-decoration:none}
+.mag-card a:focus-visible{outline-offset:-4px;border-radius:18px}
+.mag-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:22px}
+.mag-tag{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--crema-deep);padding-top:9px}
+.mag-arrow{width:36px;height:36px;flex:none;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;font-size:15px;color:var(--crema-deep);transition:background .25s,color .25s,border-color .25s}
+.mag-card h3{margin-top:auto;font-size:23px;font-weight:800;letter-spacing:-.03em;line-height:1.2}
+.mag-card p{margin-top:8px;font-size:14px;color:var(--sub);line-height:1.55}
+.mag-url{margin-top:14px;font-size:12px;color:var(--sub);padding-right:52px}
+.mag-card .icon-btn{position:absolute;right:8px;bottom:6px;z-index:2;font-size:12px}
+.mag-card .icon-btn:hover{color:var(--danger)}
+.mag-card:first-child{background:var(--ink);border-color:var(--ink);color:#FBF3E7}
+.mag-card:first-child::before,.mag-card:first-child::after{content:"";position:absolute;border-radius:50%;right:-70px;bottom:-110px;width:300px;height:300px;border:16px solid rgba(166,110,56,.28)}
+.mag-card:first-child::after{right:60px;bottom:-150px;width:240px;height:240px;border:2px solid rgba(166,110,56,.4)}
+.mag-card:first-child a{min-height:236px;padding:24px}
+.mag-card:first-child h3{font-size:clamp(28px,6vw,38px)}
+.mag-card:first-child p,.mag-card:first-child .mag-url{color:#DCCDBB}
+.mag-card:first-child .mag-tag,.mag-card:first-child .mag-arrow{color:#E9BE8C}
+.mag-card:first-child .mag-arrow{border-color:rgba(233,190,140,.4)}
+@media (min-width:600px){.mag{grid-template-columns:repeat(2,minmax(0,1fr))}.mag-card:first-child,.mag-card:last-child:nth-child(even){grid-column:1/-1}}
+@media (hover:hover){
+  .mag-card:hover{transform:translateY(-4px);border-color:var(--crema);box-shadow:0 0 0 3px rgba(166,110,56,.12),0 14px 30px rgba(133,84,42,.16)}
+  .mag-card:hover .mag-arrow{background:var(--crema-deep);border-color:var(--crema-deep);color:#fff}
+}
+@media (max-width:599px){.mag-card:first-child::before{right:-130px;bottom:auto;top:-110px;width:260px;height:260px}.mag-card:first-child::after{display:none}.roast-row small{display:none}}
+.mag-card:active{border-color:var(--crema)}
+
+/* 배전도, 로스팅 날짜 */
+.bean-opts{display:grid;grid-template-columns:minmax(0,1fr);gap:14px 12px}
+@media (min-width:640px){.bean-opts{grid-template-columns:minmax(0,2fr) minmax(0,4fr)}}
+.opts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+.opts button{position:relative;min-height:42px;border-radius:10px;font-size:13px;font-weight:600;letter-spacing:-.04em;color:var(--sub);white-space:nowrap;overflow:hidden;transition:background .2s,color .2s}
+.opts button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(44,34,30,.14)}
+.opts button[style]::after{content:"";position:absolute;left:30%;right:30%;bottom:4px;height:3px;border-radius:3px;background:var(--rc)}
+.opts button[style][aria-pressed="true"]{background:linear-gradient(135deg,var(--rc),var(--rd));color:var(--rt)}
+.opts button[style][aria-pressed="true"]::after{display:none}
+.roast-row{display:flex;align-items:center;gap:10px}
+.roast-row input[type=date]{flex:1 1 auto;max-width:260px}
+.roast-row .pill{flex:none;font-size:13.5px;padding:6px 13px}
+.roast-row small{font-size:inherit;white-space:pre}
+.date .pill{margin-right:6px}
+.card-btns{display:flex;flex:none}
+.bean-opts .wide{grid-column:1/-1}
+.opts.pills{display:flex;flex-wrap:wrap;gap:6px;padding:0;background:none;border:0}
+.opts.pills button{min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:#fff;letter-spacing:-.02em}
+.opts.pills button[aria-pressed="true"]{background:var(--crema-soft);border-color:var(--crema);color:var(--crema-deep);box-shadow:none}
+
+.bean-opts .reveal{margin:0 -3px}
+.bean-opts .reveal .inner{padding:10px 3px 3px}
+.beans-head{margin-top:14px}
+.bean-card{padding:14px 8px 14px 18px}
+.bean-card .preset-head{align-items:center}
+.bean-card .pill{margin-left:6px;vertical-align:middle}
+
+/* 감각 밸런스 */
+.senses{max-width:400px}
+.sense{display:grid;grid-template-columns:52px minmax(0,1fr) 28px;align-items:center;font-size:14px}
+.sense>span{font-weight:600}
+.sense-dots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.sense-dots button{height:40px;display:grid;place-items:center;border-radius:10px}
+.sense-dots button::before{content:"";width:16px;height:16px;border-radius:50%;border:1.5px solid #D3C5B4;background:#fff;transition:background .15s,border-color .15s}
+.sense-dots button.on::before{background:var(--crema);border-color:var(--crema)}
+@media (hover:hover){.sense-dots button:hover::before{border-color:var(--crema)}}
+.sense output{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--crema-deep)}
+.radar{width:100%;max-width:260px;margin:0 auto}
+.radar .web{fill:none;stroke:var(--line);stroke-width:1}
+.radar .area{fill:rgba(166,110,56,.25);stroke:var(--crema);stroke-width:1.5;stroke-linejoin:round}
+.radar circle{fill:var(--crema-deep)}
+.radar text{font-size:12px;fill:var(--sub)}
+.radar tspan{font-weight:700;fill:var(--crema-deep)}
+
+/* 빠른 선택 칩 */
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px}
+@media (min-width:600px){.quick{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.quick .mini{padding:0;text-align:center;font-variant-numeric:tabular-nums}
+.mini[aria-pressed="true"]{background:var(--crema-soft);border-color:var(--crema);color:var(--crema-deep);font-weight:700}
+
+/* 접이식 영역 */
+.fold{padding:0}
+.fold-btn{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;width:100%;min-height:48px;text-align:left;font-size:14px;font-weight:700;color:var(--crema-deep)}
+.fold-btn::after{content:"▾";position:absolute;right:2px;top:calc(50% - .75em);transition:transform .25s}
+.fold-btn[aria-expanded="true"]::after{transform:rotate(180deg)}
+.fold>.fold-btn::after{right:18px}
+.fold>.fold-btn{padding:14px 44px 14px 18px;border-radius:var(--radius)}
+.fold>.reveal{margin:0 15px}
+.fold .reveal .inner{padding:2px 3px 18px}
+.badges{display:inline-flex;flex-wrap:wrap;gap:4px}
+.badges span{padding:1px 8px;border-radius:99px;background:var(--crema-soft);font-size:11.5px;font-weight:600}
+.detail .fold-btn{padding:10px 26px 10px 0;border-top:1px solid var(--line)}
+.detail .reveal .inner{padding:0 0 4px}
+.lap-tag{display:inline-flex;gap:5px;padding:4px 10px}
+.lap-tag b{font-weight:700;color:var(--crema-deep)}
+
+/* 권장 배전도, 국내/해외 */
+.roast-ref{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border:1px solid var(--line);border-radius:99px;background:var(--bg);font-size:11.5px;font-weight:600;letter-spacing:0;color:var(--sub);white-space:nowrap;vertical-align:middle}
+.roast-ref::before{content:"";width:16px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ra),var(--rb))}
+.region{display:inline-block;margin-right:8px;padding:1px 8px;border:1px solid currentColor;border-radius:99px;letter-spacing:0;font-weight:600;opacity:.8}
+
+/* 모달, 알림 */
+.modal{position:fixed;inset:0;background:rgba(44,34,30,.45);z-index:60;display:grid;place-items:center;padding:20px}
+.dialog{width:100%;max-width:380px;background:#fff;border-radius:18px;padding:22px}
+.dialog h3{font-size:17px;margin-bottom:8px}
+.dialog p{color:var(--sub);font-size:14px;margin-bottom:16px;white-space:pre-line}
+.dialog .btn{width:100%;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,12px);width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s ease,transform .3s ease;z-index:70;box-shadow:0 8px 24px rgba(44,34,30,.22);text-align:center}
+.toast.success{background:#4F6340}
+.toast.error{background:var(--danger)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* 계정 · 클라우드 동기화 */
+.account{margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.google{width:100%;min-height:44px;padding:6px 10px;font-size:13.5px;line-height:1.35;gap:8px}
+.google svg{width:18px;height:18px;flex:none}
+.ac-note{margin-top:8px;font-size:12px;color:var(--sub);text-align:center}
+.ac-user{display:flex;align-items:center;gap:10px;min-width:0}
+.avatar{width:36px;height:36px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--crema-soft);color:var(--crema-deep);font-weight:800;font-size:15px}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.ac-id{flex:1;min-width:0}
+.ac-id b,.ac-id small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-id b{font-size:14px}
+.ac-id small{font-size:11.5px;color:var(--sub)}
+.ac-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px}
+.ac-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#EEF3E8;color:#4F6340;white-space:nowrap}
+.ac-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.ac-badge.busy{background:var(--crema-soft);color:var(--crema-deep)}
+.ac-badge.busy::before{animation:pulse 1.6s ease-in-out infinite}
+.ac-badge.offline{background:#EFEBE6;color:var(--sub)}
+.ac-badge.error{background:#F8E8E1;color:var(--danger)}
+.account .icon-btn{min-height:36px;padding:0 10px;font-size:12.5px}
+.account .icon-btn:hover{background:var(--crema-soft)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <button type="button" class="menu-btn" id="menuBtn" aria-label="메뉴 열기/닫기" aria-controls="sidebar">☰</button>
+  <h1 id="title">기록하기</h1>
+</header>
+
+<nav class="sidebar" id="sidebar" aria-label="주 메뉴">
+  <div class="brand">브루잉 노트</div>
+  <div class="account" id="account">
+    <div id="acOut">
+      <button type="button" class="btn google" id="loginBtn"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.5z"/></svg><span id="loginText">Google로 로그인하여 동기화</span></button>
+      <p class="ac-note">기기 변경 시에도 기록이 유지됩니다</p>
+    </div>
+    <div id="acIn" hidden>
+      <div class="ac-user"><span class="avatar" id="acAvatar" aria-hidden="true"></span><div class="ac-id"><b id="acName"></b><small id="acEmail"></small></div></div>
+      <div class="ac-row"><span class="ac-badge" id="acBadge" role="status"></span><button type="button" class="icon-btn" id="logoutBtn">로그아웃</button></div>
+    </div>
+  </div>
+  <button type="button" class="nav" data-view="record" aria-current="page"><span aria-hidden="true">✎</span>기록하기</button>
+  <button type="button" class="nav" data-view="beans"><span aria-hidden="true">◎</span>원두만 기록하기</button>
+  <button type="button" class="nav" data-view="history"><span aria-hidden="true">☷</span>히스토리</button>
+  <button type="button" class="nav" data-view="presets"><span aria-hidden="true">★</span>추천 레시피</button>
+  <button type="button" class="nav" data-view="trends"><span aria-hidden="true">↗</span>최신 트렌드</button>
+  <button type="button" class="nav" data-view="videos"><span aria-hidden="true">▷</span>유튜브 &amp; 영상</button>
+  <p class="side-note">기록은 이 기기에 저장됩니다. 가끔 CSV로 백업해 주세요.</p>
+  <a class="side-link" href="./privacy.html" target="_blank" rel="noopener noreferrer">개인정보처리방침</a>
+</nav>
+<div class="backdrop" id="backdrop"></div>
+
+<main>
+  <!-- 기록하기 -->
+  <section class="view" id="view-record">
+    <div class="editing" id="editing" hidden>
+      <span>저장된 기록을 수정하는 중</span>
+      <button type="button" class="icon-btn" id="cancelEdit">취소</button>
+    </div>
+
+    <aside class="guide" id="guide" hidden>
+      <div class="guide-head">
+        <strong id="guideTitle"></strong>
+        <button type="button" class="icon-btn" id="guideToggle" aria-expanded="true">접기</button>
+        <button type="button" class="icon-btn" id="guideClose" aria-label="가이드 닫기">✕</button>
+      </div>
+      <div class="guide-body" id="guideBody"></div>
+    </aside>
+
+    <div class="card timer" id="timer">
+      <div class="timer-row">
+        <div class="clock"><span class="dot" aria-hidden="true"></span><span id="clock" role="timer">0:00</span></div>
+        <div class="timer-btns">
+          <button type="button" class="btn primary" id="startBtn">시작</button>
+          <button type="button" class="btn" id="lapBtn" disabled>랩 기록</button>
+          <button type="button" class="btn" id="resetBtn">초기화</button>
+          <button type="button" class="btn" id="applyBtn">시간 적용</button>
+        </div>
+      </div>
+      <div class="next" id="next" hidden></div>
+      <div class="laps" id="laps"></div>
+    </div>
+
+    <form id="form" autocomplete="off" novalidate class="view">
+      <div class="card">
+        <h2>원두 · 장비</h2>
+        <div class="grid">
+          <div class="field full"><label for="bean">원두 이름</label><input type="text" id="bean" placeholder="예: 에티오피아 예가체프"><div class="recent" data-for="bean"></div></div>
+          <div class="full bean-opts">
+            <div class="field"><span class="label">싱글 / 블렌드</span><div class="opts" data-opt="blend" role="group" aria-label="싱글 또는 블렌드"></div></div>
+            <div class="field"><span class="label">배전도</span><div class="opts" data-opt="roast" role="group" aria-label="배전도"></div></div>
+            <div class="field wide"><span class="label">가공방식</span><div class="opts pills" data-opt="process" role="group" aria-label="가공방식"></div><div class="reveal"><div><div class="inner"><input type="text" id="processEtc" maxlength="60" autocomplete="off" aria-label="가공방식 직접 입력" placeholder="가공방식 직접 입력 (예: 코이 발효, 카보닉 메서레이션)"></div></div></div></div>
+          </div>
+          <div class="field full"><label for="roastDate">로스팅 날짜</label><div class="roast-row"><input type="date" id="roastDate"><span class="pill ratio" id="age" aria-live="polite" hidden></span></div></div>
+          <div class="field full"><label for="grinder">그라인더</label><input type="text" id="grinder" placeholder="예: 코만단테C40"><div class="recent" data-for="grinder"></div></div>
+          <div class="field full"><label for="dripper">드리퍼</label><input type="text" id="dripper" placeholder="드리퍼 이름"><div class="recent" data-for="dripper"></div></div>
+          <div class="field full"><label for="grind">분쇄도</label><input type="text" id="grind" placeholder="예: 24, 3.2, 중간 분쇄"><div class="recent" data-for="grind"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>추출</h2>
+        <div class="seg" role="group" aria-label="핫 또는 아이스">
+          <button type="button" data-mode="hot" aria-pressed="true">핫</button>
+          <button type="button" data-mode="ice" aria-pressed="false">아이스</button>
+        </div>
+        <div class="grid">
+          <div class="field"><label for="dose">원두량 (g)</label><input type="number" id="dose" inputmode="decimal" min="0" step="any"><div class="quick" data-for="dose"></div></div>
+          <div class="field"><label for="water">물 양 (g)</label><input type="number" id="water" inputmode="decimal" min="0" step="any"><div class="quick" data-for="water"></div></div>
+          <div class="field"><label for="temp">추출 온도 (°C)</label><input type="number" id="temp" inputmode="decimal" min="0" step="any"><div class="quick" data-for="temp"></div></div>
+          <div class="field"><label for="time">추출 시간</label><input type="text" id="time" inputmode="numeric" placeholder="2:30 또는 230"></div>
+        </div>
+        <div class="reveal" id="iceWrap"><div><div class="inner field"><label for="ice">얼음량 (g)</label><input type="number" id="ice" inputmode="decimal" min="0" step="any"></div></div></div>
+        <div class="ratios" aria-live="polite">
+          <span class="pill ratio" id="ratio" hidden></span>
+          <span class="pill ice" id="iceRatio" hidden></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>평가</h2>
+        <span class="label">별점</span>
+        <div class="rating">
+          <div class="stars" id="starInput" role="slider" tabindex="0" aria-label="별점" aria-valuemin="0" aria-valuemax="5"></div>
+          <div class="rating-side">
+            <button type="button" class="step-btn" id="starDown" aria-label="0.5점 내리기">−</button>
+            <output id="starValue">미평가</output>
+            <button type="button" class="step-btn" id="starUp" aria-label="0.5점 올리기">+</button>
+            <button type="button" class="icon-btn" id="starClear">지우기</button>
+          </div>
+        </div>
+        <p class="hint">별의 왼쪽은 반 개, 오른쪽은 한 개. 시음 후에 채점해도 됩니다.</p>
+
+        <div class="field" style="margin-top:14px"><label for="date">기록 날짜</label><input type="date" id="date"></div>
+      </div>
+
+      <div class="card fold">
+        <button type="button" class="fold-btn" id="noteBtn" aria-expanded="false" aria-controls="noteWrap">테이스팅 노트 · 감각 밸런스 · 감상평<span class="badges" id="noteBadges"></span></button>
+        <div class="reveal" id="noteWrap"><div><div class="inner">
+          <span class="label">테이스팅 노트</span>
+          <div class="flavor-set" id="flavors"></div>
+          <p class="flavor-guide" id="flavorGuide" aria-live="polite"></p>
+          <span class="label" style="margin-top:18px">감각 밸런스</span>
+          <div class="senses" id="senses"></div>
+          <p class="hint">1~5점. 같은 점을 다시 누르면 지워집니다.</p>
+          <div class="field" style="margin-top:18px"><label for="memo">감상평</label><textarea id="memo" placeholder="향, 맛, 다음에 바꿔볼 점"></textarea></div>
+        </div></div></div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn" id="clearBtn">비우기</button>
+        <button type="button" class="btn primary" id="saveBtn">기록 저장</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 원두만 기록하기 -->
+  <section class="view" id="view-beans" hidden>
+    <div class="editing" id="bEditing" hidden>
+      <span>등록된 원두를 수정하는 중</span>
+      <button type="button" class="icon-btn" id="bCancel">취소</button>
+    </div>
+    <div class="card" id="beanBox">
+      <h2>원두 스펙</h2>
+      <div class="grid">
+        <div class="field full"><label for="bName">원두 이름</label><input type="text" id="bName" autocomplete="off" placeholder="예: 에티오피아 예가체프"></div>
+        <div class="full bean-opts">
+          <div class="field"><span class="label">싱글 / 블렌드</span><div class="opts" data-opt="blend" role="group" aria-label="싱글 또는 블렌드"></div></div>
+          <div class="field"><span class="label">배전도</span><div class="opts" data-opt="roast" role="group" aria-label="배전도"></div></div>
+          <div class="field wide"><span class="label">가공방식</span><div class="opts pills" data-opt="process" role="group" aria-label="가공방식"></div><div class="reveal"><div><div class="inner"><input type="text" id="bProcessEtc" maxlength="60" autocomplete="off" aria-label="가공방식 직접 입력" placeholder="가공방식 직접 입력 (예: 코이 발효, 카보닉 메서레이션)"></div></div></div></div>
+        </div>
+        <div class="field full"><label for="bRoastDate">로스팅 날짜</label><div class="roast-row"><input type="date" id="bRoastDate"><span class="pill ratio" id="bAge" aria-live="polite" hidden></span></div></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="bClear">비우기</button>
+      <button type="button" class="btn primary" id="bSave">원두 저장</button>
+    </div>
+    <div class="head beans-head"><h2 class="section-title">등록된 원두</h2><span class="count" id="beanCount"></span></div>
+    <div class="list" id="beanList"></div>
+  </section>
+
+  <!-- 히스토리 -->
+  <section class="view" id="view-history" hidden>
+    <div class="head">
+      <span class="count" id="count"></span>
+      <div class="data-wrap">
+        <button type="button" class="btn" id="dataBtn" aria-expanded="false">데이터 관리 ▾</button>
+        <div class="menu" id="dataMenu" hidden>
+          <button type="button" id="syncBtn" hidden>자동 백업 CSV 파일 연결</button>
+          <button type="button" id="unsyncBtn" hidden>자동 백업 연결 해제</button>
+          <button type="button" id="exportBtn">CSV 내보내기</button>
+          <button type="button" id="importBtn">CSV 불러오기</button>
+          <button type="button" id="undoBtn" hidden>마지막 불러오기 되돌리기</button>
+        </div>
+        <input type="file" id="file" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel" hidden>
+      </div>
+    </div>
+    <button type="button" class="sync" id="sync" hidden></button>
+    <div class="controls">
+      <input type="search" id="search" placeholder="원두 이름 검색" aria-label="원두 이름 검색">
+      <select id="sort" aria-label="정렬"><option value="new">최신순</option><option value="rating">별점 높은순</option></select>
+      <label class="switch"><input type="checkbox" id="bestOnly"><span class="track" aria-hidden="true"></span>원두별 베스트만 보기</label>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <!-- 추천 레시피 -->
+  <section class="view" id="view-presets" hidden>
+    <button type="button" class="btn primary" id="addRecipe" aria-expanded="false" aria-controls="recipeBox">+ 텍스트로 레시피 추가</button>
+    <div class="card" id="recipeBox" hidden>
+      <h2 id="rTitle">텍스트로 레시피 추가</h2>
+      <div id="rInput">
+      <div class="field"><label for="rText">레시피 텍스트</label><textarea id="rText" style="min-height:150px" placeholder="유튜브 설명란이나 블로그에서 복사한 레시피를 붙여넣으세요"></textarea></div>
+      <div class="row-btns"><button type="button" class="btn" id="rClose">닫기</button><button type="button" class="btn accent" id="rParse">자동 분석</button></div>
+      </div>
+      <div id="rPreview" hidden>
+        <p class="hint" id="rFound" style="margin:16px 0 12px" aria-live="polite"></p>
+        <div class="grid">
+          <div class="field full"><label for="rName">레시피명</label><input type="text" id="rName"></div>
+          <div class="field full"><label for="rDripper">드리퍼</label><input type="text" id="rDripper"></div>
+          <div class="field"><label for="rDose">원두량 (g)</label><input type="number" id="rDose" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="rWater">물 양 (g)</label><input type="number" id="rWater" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="rTemp">온도 (°C)</label><input type="number" id="rTemp" inputmode="decimal" min="0" step="any"></div>
+          <div class="field"><label for="rTime">목표 시간</label><input type="text" id="rTime" placeholder="2:30"></div>
+          <div class="field"><label for="rGrind">분쇄도</label><input type="text" id="rGrind"></div>
+          <div class="field"><label for="rIce">얼음량 (g, 아이스만)</label><input type="number" id="rIce" inputmode="decimal" min="0" step="any"></div>
+          <div class="field full"><label for="rRoast">권장 배전도</label><select id="rRoast"></select></div>
+          <div class="field full"><label for="rSteps">푸어 가이드 (한 줄에 한 단계, 예: 0:45 120g)</label><textarea id="rSteps" style="min-height:140px"></textarea></div>
+        </div>
+        <div class="row-btns"><button type="button" class="btn" id="rCancel" hidden>취소</button><button type="button" class="btn primary" id="rSave">레시피 저장</button></div>
+      </div>
+    </div>
+    <div class="filters" id="filters"></div>
+    <div class="list" id="presetList"></div>
+  </section>
+
+  <!-- 최신 트렌드 -->
+  <section class="view" id="view-trends" hidden>
+    <div class="head"><p class="count">카드를 누르면 새 창에서 열립니다. 인터넷 연결이 필요합니다.</p><button type="button" class="ghost" data-toggle="sites" aria-expanded="false" aria-controls="siteBox">+ 사이트 추가</button></div>
+    <div class="card" data-add="sites" id="siteBox" hidden>
+      <h2>웹사이트 추가</h2>
+      <div class="grid">
+        <div class="field full"><label for="sitesName">웹사이트 이름</label><input type="text" id="sitesName" autocomplete="off"></div>
+        <div class="field full"><label for="sitesUrl">URL</label><input type="text" id="sitesUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"></div>
+        <div class="field full"><label for="sitesMemo">한 줄 요약 (선택)</label><input type="text" id="sitesMemo" autocomplete="off"></div>
+        <div class="field"><label for="sitesRegion">구분</label><select id="sitesRegion"><option>국내</option><option>해외</option></select></div>
+        <div class="field"><label for="sitesCat">카테고리</label><select id="sitesCat"><option>MY PICK</option><option>COMMUNITY</option><option>MAGAZINE</option><option>EXTRACTION</option><option>SCIENCE</option><option>CULTURE</option><option>INDUSTRY</option><option>ROASTING</option><option>GEAR</option></select></div>
+      </div>
+      <div class="row-btns"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn accent" data-add-btn>추가</button></div>
+    </div>
+    <div class="mag" data-links="sites"></div>
+  </section>
+
+  <!-- 유튜브 & 영상 -->
+  <section class="view" id="view-videos" hidden>
+    <div class="sec">
+      <div class="head"><h2 class="section-title">추천 브루잉 채널</h2><button type="button" class="ghost" data-toggle="channels" aria-expanded="false" aria-controls="channelsBox">+ 채널 추가</button></div>
+      <div class="card" data-add="channels" id="channelsBox" hidden>
+        <div class="grid">
+          <div class="field full"><label for="channelsName">채널 이름</label><input type="text" id="channelsName" autocomplete="off"></div>
+          <div class="field full"><label for="channelsUrl">URL</label><input type="text" id="channelsUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://www.youtube.com/@"></div>
+          <div class="field full"><label for="channelsMemo">한 줄 메모 (선택)</label><input type="text" id="channelsMemo" autocomplete="off"></div>
+        </div>
+        <div class="row-btns"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn accent" data-add-btn>추가</button></div>
+      </div>
+      <div class="links two" data-links="channels"></div>
+    </div>
+    <div class="sec">
+      <div class="head"><h2 class="section-title">관심 영상 보관함</h2><button type="button" class="ghost" data-toggle="videos" aria-expanded="false" aria-controls="videosBox">+ 영상 추가</button></div>
+      <div class="card" data-add="videos" id="videosBox" hidden>
+        <div class="grid">
+          <div class="field full"><label for="videosName">영상 제목</label><input type="text" id="videosName" autocomplete="off"></div>
+          <div class="field full"><label for="videosUrl">URL</label><input type="text" id="videosUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/"></div>
+          <div class="field full"><label for="videosMemo">한 줄 메모 (선택)</label><input type="text" id="videosMemo" autocomplete="off"></div>
+        </div>
+        <div class="row-btns"><button type="button" class="btn" data-close>닫기</button><button type="button" class="btn accent" data-add-btn>추가</button></div>
+      </div>
+      <div class="links" data-links="videos"></div>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="modal" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><h3 id="modalTitle"></h3><p id="modalText"></p><div id="modalBtns"></div></div></div>
+<div class="tooltip" id="tooltip" role="tooltip"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ───────── 기본 데이터 ───────── */
+var KEY = "coffeeLog.records.v1", BACKUP = "coffeeLog.backup.v1", SIDE = "coffeeLog.sidebar.v1", BEANS = "coffeeLog.beans.v1";
+var V60 = "하리오 V60 네오 02", KALITA = "칼리타 웨이브 155";
+var DEFAULT_CHIPS = {grinder:["ZP1","코만단테C40","1Zpresso K-Ultra","1Zpresso ZP6","타임모어 C3","킹그라인더 K6","EK43","바라짜 엔코어","펠로우 오드 2세대","말코닉 X54"], dripper:[V60, KALITA, "하리오 스위치", "오리가미 드리퍼", "오레아 V4", "에이프릴 브루어", "타임모어 B75"]};
+var GRINDS = ["세분쇄","중세분쇄","중간 분쇄","중굵은 분쇄","굵은 분쇄"];
+var QUICK = {dose:[12,15,18,20,30], water:[150,200,225,250,300], temp:[88,90,92,93,94,96]};
+/* 계열: 이름, 배경색, 테두리색, [향미, 설명] */
+var FLAVORS = [
+  {name:"프루티", bg:"#F3CFC6", line:"#DBA59A", items:[
+    ["산미","레몬이나 풋사과를 베어 물었을 때 입안에 침이 고이는 상큼하고 생동감 있는 느낌"],
+    ["시트러스","오렌지나 자몽 껍질을 깔 때처럼 톡 쏘며 퍼지는 싱그러운 상큼함"],
+    ["베리","딸기나 블루베리를 터뜨린 듯 새콤달콤하고 화사한 과즙 느낌"],
+    ["열대과일","망고나 파인애플처럼 진하고 달큰하게 터지는 이국적인 과일 향"],
+    ["핵과류","복숭아나 자두, 살구를 베어 문 듯 말랑한 과육의 달콤함과 은은한 새콤함"]]},
+  {name:"플로럴 & 허브", bg:"#D6E0CC", line:"#A8B998", items:[
+    ["플로럴","재스민차를 마실 때처럼 코끝에 은은하게 피어오르는 꽃향기"],
+    ["허브","민트나 홍차 잎을 비볐을 때처럼 풋풋하고 시원한 풀 향"],
+    ["와이니","레드와인을 머금은 듯 잘 익은 과일의 발효 향과 깊은 산미"]]},
+  {name:"스위트 & 너티", bg:"#F0D6AE", line:"#D3AC74", items:[
+    ["단맛","잘 익은 과일이나 꿀처럼, 쓴맛 없이 혀끝에 부드럽게 감기는 달콤함"],
+    ["초콜릿","다크초콜릿 한 조각이 녹듯 쌉싸름하면서 진하고 부드러운 느낌"],
+    ["캐러멜","설탕을 녹여 갈색이 날 때의 향처럼 진득하고 포근한 달콤함"],
+    ["견과류","볶은 아몬드나 헤이즐넛을 씹을 때 퍼지는 담백하고 기름진 풍미"],
+    ["고소함","갓 볶은 곡물이나 누룽지처럼 편안하고 구수하게 올라오는 맛"]]},
+  {name:"바디 & 텍스처", bg:"#D3D8DE", line:"#9FA9B4", items:[
+    ["바디감","물과 우유의 차이처럼, 입안을 묵직하게 채우는 질감과 무게감"],
+    ["클린컵","맑은 차처럼 잡맛이나 텁텁함 없이 맛 하나하나가 또렷하게 느껴지는 깨끗함"],
+    ["스파이시","계피나 정향, 후추처럼 혀와 코를 살짝 자극하는 따뜻한 향신료 느낌"],
+    ["긴 여운","삼킨 뒤에도 향과 단맛이 입안에 한참 머무는 느낌"]]}
+];
+var OTHER_FLAVOR = {name:"기타", bg:"#E8E0D5", line:"#CFC2B1", items:[]};
+var PRESETS = [
+  {roast:"약~중약배전", name:"테츠 카스야 4:6 메소드", source:"2016 WBrC 우승", dripper:V60, grind:"굵은 분쇄", temp:92, dose:20, water:300, time:"3:30",
+   steps:[["0:00","60g"],["0:45","120g"],["1:30","180g"],["2:15","240g"],["3:00","300g"]], tip:"45초마다 60g씩 5회 푸어. 첫 푸어를 줄이면 단맛이 증가합니다."},
+  {roast:"약배전", name:"제임스 호프만 Better 1-Cup V60", source:"2007 WBC 우승자 · 유튜브", dripper:V60, grind:"중세분쇄", temp:96, dose:15, water:250, time:"3:00",
+   steps:[["0:00","50g 뜸 + 스월링"],["0:45","100g"],["1:10","150g"],["1:30","200g"],["1:50","250g"],["2:00","가벼운 스월링 후 추출 완료"]], tip:""},
+  {roast:"중약~중배전", name:"Coffee Samurai 15 메소드", source:"V60 NEO 02 고속 추출", dripper:V60, grind:"중간 분쇄", temp:90, dose:15, water:225, time:"1:45",
+   steps:[["0:00","34g 뜸들이기 + 가벼운 스월링"],["0:45~1:14","나선형으로 225g까지 1회 메인 푸어"],["1:45","추출 종료"]], tip:""},
+  {roast:"약~중약배전", name:"The Word Coffee Roasters 투 푸어", source:"V60 NEO 02 전용", dripper:V60, grind:"중세분쇄 (클래식 V60보다 곱게)", temp:92, dose:15, water:225, time:"2:30",
+   steps:[["0:00","45g 뜸 + 가벼운 스월링"],["0:45~1:15","225g까지 1회 나선형 푸어"],["1:20","가벼운 스월링"],["2:30","종료"]], tip:""},
+  {roast:"약~중약배전", name:"오닉스 커피 랩 Kalita 155", source:"Onyx Coffee Lab", dripper:KALITA, grind:"중간 분쇄", temp:94, dose:22, water:350, time:"3:00",
+   steps:[["0:00","44g 뜸"],["0:45","150g"],["1:20","250g"],["1:55","350g"]], tip:"베드가 마르기 전에 짧고 고르게 4회 푸어."},
+  {roast:"중약~중배전", name:"오존 커피 155 싱글컵 3-Pour", source:"Ozone Coffee", dripper:KALITA, grind:"중간 분쇄", temp:93, dose:15, water:250, time:"2:45",
+   steps:[["0:00","50g 뜸"],["0:30","150g (+100g, 원형 50g + 중앙 50g)"],["1:10","250g (+100g, 동일하게)"],["2:30~3:00","종료"]], tip:""},
+  {roast:"중배전", name:"칼리타 155 5회 펄스 푸어", source:"밸런스 정석", dripper:KALITA, grind:"중간 분쇄", temp:93, dose:15, water:250, time:"2:45",
+   steps:[["0:00","50g"],["0:30","100g"],["1:00","150g"],["1:30","200g"],["2:00","250g"]], tip:"30초마다 50g씩 5회 균일 푸어."},
+  {roast:"약~중약배전", name:"테츠 카스야 스위치 '악마의 레시피'", source:"하이브리드 추출", dripper:"하리오 스위치", grind:"중세분쇄", temp:93, dose:20, water:280, time:"2:45",
+   steps:[["0:00","밸브 열고 60g (93°C)"],["0:30","120g (93°C)"],["1:15","밸브 닫고 70°C 물로 280g까지 푸어"],["1:45","밸브 열기"],["2:45","추출 완료"]], tip:""},
+  {roast:"중약배전", name:"커피 크로니클스 스위치 데일리", source:"The Coffee Chronicles", dripper:"하리오 스위치", grind:"중간 분쇄", temp:93, dose:15, water:250, time:"2:30",
+   steps:[["0:00","밸브 열고 125g 푸어"],["0:45","밸브 닫고 250g까지 푸어"],["2:00","밸브 열고 가벼운 스월링"],["2:30","종료"]], tip:""},
+  {roast:"약배전", name:"랜스 헤드릭 1-2-1 V60 메소드", source:"Lance Hedrick", dripper:V60, grind:"중굵은 분쇄", temp:96, dose:15, water:250, time:"2:30",
+   steps:[["0:00","45g 뜸 + 스월링"],["0:45~1:00","250g까지 한 번에 푸어"],["1:00","가벼운 스월링"],["2:30","추출 완료"]], tip:""},
+  {roast:"중약~중배전", name:"오리가미 드리퍼 3-Pour 스위트 밸런스", source:"단맛 중심", dripper:"오리가미 드리퍼", grind:"중세분쇄", temp:92, dose:15, water:240, time:"2:20",
+   steps:[["0:00","40g 뜸"],["0:35","140g (중앙→바깥 나선형)"],["1:15","240g (중앙 집중 푸어)"],["2:20","종료"]], tip:""},
+  {roast:"약배전", name:"오레아 V4 패스트 플랫 4-Pour", source:"Orea V4", dripper:"오레아 V4", grind:"중세분쇄", temp:94, dose:15, water:250, time:"2:15",
+   steps:[["0:00","50g 뜸"],["0:30","130g"],["1:00","200g"],["1:25","250g"]], tip:"작은 원으로 고르게 4회 분할 푸어."},
+  {roast:"약배전", name:"에이프릴 브루어 2-Pour 정석 레시피", source:"April", dripper:"에이프릴 브루어", grind:"중굵은 분쇄", temp:92, dose:12, water:200, time:"2:15",
+   steps:[["0:00","100g (중앙 30g + 원형 70g)"],["0:35","200g (중앙 30g + 원형 70g)"],["2:15","종료"]], tip:""},
+  {roast:"약~중약배전", name:"타임모어 B75 하이-클래리티 3-Pour", source:"깔끔한 컵 중심", dripper:"타임모어 B75", grind:"중세분쇄", temp:93, dose:15, water:240, time:"2:10",
+   steps:[["0:00","50g 뜸"],["0:35","150g"],["1:10","240g"]], tip:"빠른 물빠짐을 고려해 10초 내 짧고 경쾌하게 푸어."}
+];
+var BLENDS = ["싱글 오리진","블렌드"];
+/* [이름, 밝은 색, 짙은 색, 글자색] */
+var ROASTS = [["약배전","#E0BE97","#D0A677","#2C221E"],["중약배전","#CB9F70","#BC8B58","#2C221E"],["중배전","#976539","#84542C","#fff"],["중강배전","#744C2E","#5F3B22","#fff"],["강배전","#4E3424","#362218","#fff"]];
+var ROAST_REFS = ["약배전","약~중약배전","중약배전","중약~중배전","중배전","중~중강배전","중강배전","중강~강배전","강배전"];
+function roastRef(v){ return ROAST_REFS.indexOf(v) >= 0 ? v : ""; }
+function roastBadge(v){
+  if(!roastRef(v)) return "";
+  var p = v.replace("배전","").split("~").map(function(x){ return ROASTS.find(function(r){ return r[0] === x + "배전"; })[1]; });
+  return '<span class="roast-ref" style="--ra:'+p[0]+";--rb:"+(p[1] || p[0])+'" title="이 레시피에 어울리는 원두 배전도">'+v+" 권장</span>";
+}
+var PROCESSES = [["워시드",/^(?:워시드|수세식?|(?:fully)?washed)$/i],["내추럴",/^(?:내추럴|내츄럴|natural)$/i],["허니",/^(?:허니|honey)$/i],["무산소 발효",/^(?:무산소(?:발효)?|anaerobic(?:fermentation)?)$/i],["인퓨즈드",/^(?:인퓨즈드?|인퓨전|infused?)$/i]], ETC = "기타";
+var SENSES = [["s1","산미"],["s2","단맛"],["s3","바디"],["s4","밸런스"],["s5","여운"]];
+var TEXT_FIELDS = ["roastDate","bean","grinder","grind","dripper","temp","dose","water","ice","time","memo"];
+
+var nativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+/* ───────── 유틸 ───────── */
+function $(id){ return document.getElementById(id); }
+function $$(sel, root){ return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function pad(n){ return String(n).padStart(2,"0"); }
+function uid(){ return "R" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,7); }
+function todayStr(){ var d = new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+/* 최신순. 같은 날짜는 나중에 만든 기록(ID에 생성 시각 포함)이 위로 */
+function byNewest(a,b){ return b.date.localeCompare(a.date) || b.id.localeCompare(a.id); }
+function fmtSec(sec){ sec = Math.floor(sec); return Math.floor(sec/60) + ":" + pad(sec%60); }
+function toSec(t){ var m = /^(\d+):(\d{1,2})/.exec(t || ""); return m ? (+m[1])*60 + (+m[2]) : null; }
+function num(v){ var n = parseFloat(String(v == null ? "" : v).replace(/,/g,"")); return isFinite(n) && n >= 0 ? n : ""; }
+function ratioText(dose, total){ return dose > 0 && total > 0 ? "1 : " + (total/dose).toFixed(1) : ""; }
+function rating(v){ var n = parseFloat(String(v == null ? "" : v).replace(/[^\d.]/g,"")); if(!isFinite(n) || n <= 0) return 0; return Math.min(5, Math.max(.5, Math.round(n*2)/2)); }
+function flavorOf(name){
+  for(var i=0;i<FLAVORS.length;i++) for(var j=0;j<FLAVORS[i].items.length;j++) if(FLAVORS[i].items[j][0] === name) return {group:FLAVORS[i], desc:FLAVORS[i].items[j][1]};
+  return {group:OTHER_FLAVOR, desc:"직접 추가한 테이스팅 노트입니다."};
+}
+function flavorStyle(g){ return 'style="--fc:' + g.bg + ';--fb:' + g.line + '"'; }
+
+function normTime(v){
+  var s = String(v == null ? "" : v).trim();
+  if(!s) return "";
+  var pm = /오후|PM/i.test(s), am = /오전|AM/i.test(s);
+  var t = s.replace(/오전|오후|AM|PM/gi,"").trim().replace(/：/g,":");
+  var m;
+  if((m = /^(\d{1,2}):(\d{2}):(\d{2})(\.\d+)?$/.exec(t))){
+    var h = +m[1];
+    if(am && h === 12) h = 0;
+    if(pm && h < 12) h += 12;
+    /* 엑셀이 2:30을 '2시 30분'으로 바꿔 저장한 경우를 분:초로 되돌립니다 */
+    if(m[3] === "00") return h + ":" + m[2];
+    return (h*60 + (+m[2])) + ":" + m[3];
+  }
+  if((m = /^(\d{1,3}):(\d{1,2})$/.exec(t))){
+    var min = +m[1];
+    if(am && min === 12) min = 0;
+    return fmtSec(min*60 + (+m[2]));
+  }
+  if((m = /^(\d{1,2})분\s*(\d{1,2})?초?$/.exec(t))) return fmtSec((+m[1])*60 + (+(m[2]||0)));
+  if(/^\d+$/.test(t)){
+    if(t.length <= 2) return fmtSec(+t);
+    return fmtSec((+t.slice(0,-2))*60 + (+t.slice(-2)));
+  }
+  return s;
+}
+
+function normDate(v){
+  var s = String(v == null ? "" : v).trim();
+  if(!s) return "";
+  var y, mo, d, m;
+  if((m = /^(\d{4})\s*[-\/.년]\s*(\d{1,2})\s*[-\/.월]\s*(\d{1,2})\s*[.일]?/.exec(s))){ y=+m[1]; mo=+m[2]; d=+m[3]; }
+  else if((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})/.exec(s))){ mo=+m[1]; d=+m[2]; y=+m[3]; if(y<100) y+=2000; }
+  else if((m = /^(\d{2})-(\d{1,2})-(\d{1,2})/.exec(s))){ y=2000+(+m[1]); mo=+m[2]; d=+m[3]; }
+  else return "";
+  if(mo < 1 || mo > 12 || d < 1 || d > 31) return "";
+  return y+"-"+pad(mo)+"-"+pad(d);
+}
+
+/* 로스팅 경과일: 값이 없으면 "", 미래거나 비정상이면 "-" */
+function ageText(roastDate, date){
+  var a = normDate(roastDate), b = normDate(date);
+  if(!a || !b) return "";
+  var n = Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  return n >= 0 && n < 10000 ? "D+" + n : "-";
+}
+function blendOf(v){ v = String(v || ""); return /블렌|blend/i.test(v) ? BLENDS[1] : /싱글|single/i.test(v) ? BLENDS[0] : ""; }
+function roastOf(v){ v = String(v || "").replace(/\s/g,""); return ROASTS.some(function(r){ return r[0] === v; }) ? v : ""; }
+
+var toastTimer;
+function toast(msg, type){
+  var t = $("toast"); t.textContent = msg;
+  t.className = "toast show" + (type ? " " + type : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove("show"); }, type === "error" ? 4200 : 2600);
+}
+
+/* 버튼 선택형 모달. 취소하면 null */
+var modalDone = null;
+function ask(title, text, buttons){
+  if(modalDone) modalDone(null);
+  return new Promise(function(resolve){
+    var box = $("modalBtns");
+    $("modalTitle").textContent = title; $("modalText").textContent = text; box.innerHTML = "";
+    modalDone = function(v){ modalDone = null; $("modal").hidden = true; resolve(v); };
+    buttons.concat([{label:"취소", value:null}]).forEach(function(b){
+      var el = document.createElement("button");
+      el.type = "button"; el.className = "btn " + (b.cls || ""); el.textContent = b.label;
+      el.addEventListener("click", function(){ if(modalDone) modalDone(b.value); });
+      box.appendChild(el);
+    });
+    $("modal").hidden = false;
+    box.lastChild.focus();
+  });
+}
+$("modal").addEventListener("click", function(e){ if(e.target === $("modal") && modalDone) modalDone(null); });
+
+/* ───────── 저장소 ───────── */
+/* 기본 5종(표기 차이 포함)은 표준 이름으로, 그 밖의 글은 직접 입력한 가공방식으로 그대로 둡니다 */
+function processOf(v){
+  var t = String(v == null ? "" : v).replace(/\s+/g," ").trim(), k = t.replace(/\s/g,"");
+  var p = PROCESSES.find(function(x){ return x[1].test(k); });
+  return p ? p[0] : t === "-" ? "" : t;
+}
+function processChip(v){ return !v || PROCESSES.some(function(p){ return p[0] === v; }) ? v : ETC; }
+function senseOf(v){ var n = Math.round(num(v)); return n >= 1 ? Math.min(5, n) : ""; }
+function addSenses(to, from){ SENSES.forEach(function(x){ to[x[0]] = senseOf(from[x[0]]); }); return to; }
+/* 랩 = {t:시간, g:무게}. 예전 기록의 "0:45"와 CSV의 "1차 0:45 (+50g)"도 읽습니다 */
+function lapOf(v){
+  if(v && typeof v === "object") return {t:normTime(v.t), g:num(v.g) || ""};
+  var s = String(v == null ? "" : v), m = /[(·]\s*\+?\s*(\d+(?:\.\d+)?)\s*g?/i.exec(s);
+  return {t:normTime(s.replace(/[(·].*$/,"").replace(/^\s*\d+\s*차/,"").trim()), g:m ? num(m[1]) || "" : ""};
+}
+function lapText(l,i){ return (i+1) + "차 " + l.t + (l.g ? " (+" + l.g + "g)" : ""); }
+function clean(r){
+  r = r || {};
+  var mode = r.mode === "ice" ? "ice" : "hot";
+  return addSenses({
+    id: String(r.id || uid()), date: normDate(r.date) || todayStr(),
+    bean: String(r.bean || "").trim(), blend: blendOf(r.blend), roast: roastOf(r.roast), process: processOf(r.process), roastDate: normDate(r.roastDate), grinder: String(r.grinder || "").trim(), grind: String(r.grind || "").trim(), dripper: String(r.dripper || "").trim(),
+    temp: num(r.temp), dose: num(r.dose), water: num(r.water), mode: mode, ice: mode === "ice" ? num(r.ice) : "",
+    time: normTime(r.time), laps: Array.isArray(r.laps) ? r.laps.map(lapOf).filter(function(l){ return l.t; }) : [],
+    rating: rating(r.rating), flavors: Array.isArray(r.flavors) ? r.flavors.map(String) : [],
+    memo: String(r.memo || "").replace(/\r\n?/g,"\n")
+  }, r);
+}
+function load(){
+  var raw = null;
+  try{
+    raw = localStorage.getItem(KEY);
+    if(!raw) return [];
+    return JSON.parse(raw).map(clean);
+  }catch(e){
+    damaged = !!raw;
+    try{ if(raw) localStorage.setItem(KEY + ".damaged", raw); }catch(_){}
+    return [];
+  }
+}
+var damaged = false;
+var records = load();
+/* 원두만 등록한 데이터. 추출 기록과 분리해 보관하고 CSV에서는 '구분' 열로 나눕니다 (rev: 마지막 저장 시각이 담긴 ID) */
+function cleanBean(b){
+  var id = String(b.id || uid());
+  return {id:id, rev:String(b.rev || id), date:normDate(b.date) || todayStr(), bean:String(b.bean || "").trim(), blend:blendOf(b.blend), roast:roastOf(b.roast), process:processOf(b.process), roastDate:normDate(b.roastDate)};
+}
+function loadBeans(){
+  var raw = null;
+  try{
+    raw = localStorage.getItem(BEANS);
+    return (JSON.parse(raw) || []).map(cleanBean).filter(function(b){ return b.bean; });
+  }catch(e){
+    if(raw) damaged = true;
+    try{ if(raw) localStorage.setItem(BEANS + ".damaged", raw); }catch(_){}
+    return [];
+  }
+}
+function beanSpec(b){ return JSON.stringify([beanKey(b.bean), b.blend, b.roast, b.process, b.roastDate]); }
+function sortedBeans(){ return beans.slice().sort(function(a,b){ return byNewest({date:a.date, id:a.rev}, {date:b.date, id:b.rev}); }); }
+var beans = loadBeans();
+function beanRecs(){ return beans.map(function(b){ return Object.assign({}, b, {id:b.rev}); }); }
+var unsaved = false; /* 저장소에 쓰지 못해 화면에만 있는 기록이 있는지 */
+function persist(){
+  try{ localStorage.setItem(KEY, JSON.stringify(records)); unsaved = false; backupNow(true); cloudTouch(); return true; }
+  catch(e){ toast("저장 공간에 쓸 수 없습니다. 브라우저 설정과 저장 공간을 확인해 주세요.", "error"); return false; }
+}
+window.addEventListener("storage", function(e){ if(e.key === KEY){ records = load(); renderRecent(); renderHistory(); }
+  if(e.key === BEANS){ beans = loadBeans(); renderRecent(); renderBeans(); }
+  if(e.key === RECIPES){ recipes = loadRecipes(); renderPresets(); }
+  Object.keys(LINKS).forEach(function(k){ if(e.key === LINKS[k].key){ LINKS[k].items = loadLinks(k); renderLinks(k); } });
+});
+
+/* ───────── 내비게이션 ───────── */
+var wide = window.matchMedia("(min-width: 900px)");
+var TITLES = {record:"기록하기", beans:"원두만 기록하기", history:"히스토리", presets:"추천 레시피", trends:"최신 트렌드", videos:"유튜브 & 영상"};
+function showView(name){
+  Object.keys(TITLES).forEach(function(v){ $("view-"+v).hidden = v !== name; });
+  $$(".nav").forEach(function(b){ if(b.dataset.view === name) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
+  $("title").textContent = TITLES[name];
+  document.body.classList.remove("drawer-open");
+  closeDataMenu();
+  hideTip();
+  if(name === "history") renderHistory();
+  if(name === "beans"){ updateBeanAge(); renderBeans(); }
+  if(name === "record" && !editingId && !dirty){ $("date").value = todayStr(); updateAge(); }
+  window.scrollTo(0,0);
+}
+$$(".nav").forEach(function(b){ b.addEventListener("click", function(){ showView(b.dataset.view); }); });
+$("menuBtn").addEventListener("click", function(){
+  if(wide.matches){
+    var c = document.body.classList.toggle("collapsed");
+    try{ localStorage.setItem(SIDE, c ? "1" : "0"); }catch(e){}
+  }else document.body.classList.toggle("drawer-open");
+});
+$("backdrop").addEventListener("click", function(){ document.body.classList.remove("drawer-open"); });
+var onWide = function(){ document.body.classList.remove("drawer-open"); };
+if(wide.addEventListener) wide.addEventListener("change", onWide); else wide.addListener(onWide);
+try{ if(localStorage.getItem(SIDE) === "1") document.body.classList.add("collapsed"); }catch(e){}
+document.addEventListener("keydown", function(e){
+  if(e.key !== "Escape") return;
+  if(modalDone) modalDone(null);
+  document.body.classList.remove("drawer-open");
+  closeDataMenu();
+});
+
+/* ───────── 타이머 ───────── */
+var timer = {running:false, base:0, start:0, tick:null};
+var laps = [];
+var guideSteps = [];
+function elapsed(){ return (timer.base + (timer.running ? Date.now() - timer.start : 0)) / 1000; }
+function renderLaps(){
+  $("laps").innerHTML = laps.map(function(l,i){
+    return '<span class="lap"><span class="tag">'+(i+1)+'차 '+esc(l.t)+'</span>+<input type="number" inputmode="decimal" min="0" step="any" data-lap="'+i+'" value="'+esc(l.g)+'" aria-label="'+(i+1)+'차 푸어링 무게(g)">g</span>';
+  }).join("");
+  $("laps").scrollTop = $("laps").scrollHeight;
+}
+function renderClock(){
+  var s = elapsed();
+  $("clock").textContent = fmtSec(s);
+  $("timer").classList.toggle("running", timer.running);
+  $("startBtn").textContent = timer.running ? "일시정지" : (timer.base > 0 ? "계속" : "시작");
+  $("lapBtn").disabled = !timer.running;
+  var active = timer.running || timer.base > 0, now = -1, nextText = "";
+  guideSteps.forEach(function(st,i){
+    var at = toSec(st[0]);
+    if(!active || at === null) return;
+    if(at <= s) now = i;
+    else if(!nextText) nextText = "다음 " + st[0] + " · " + st[1] + " (" + Math.ceil(at - s) + "초 후)";
+  });
+  $$("#guideBody li").forEach(function(li,i){ li.classList.toggle("now", i === now); });
+  $("next").textContent = nextText; $("next").hidden = !nextText;
+}
+function applyTime(){
+  if(elapsed() < 1) return false;
+  $("time").value = fmtSec(elapsed());
+  dirty = true;
+  return true;
+}
+/* 타이머가 도는 동안 화면 꺼짐 방지 */
+var wake = null, wakeBusy = false;
+function keepAwake(){
+  if(wake || wakeBusy || !timer.running || document.visibilityState !== "visible" || !navigator.wakeLock) return;
+  wakeBusy = true;
+  try{
+    navigator.wakeLock.request("screen").then(function(w){
+      wakeBusy = false; wake = w;
+      w.addEventListener("release", function(){ if(wake === w) wake = null; });
+      if(!timer.running) letSleep();
+    }).catch(function(){ wakeBusy = false; });
+  }catch(e){ wakeBusy = false; }
+}
+function letSleep(){
+  var w = wake; wake = null;
+  if(w) w.release().catch(function(){});
+}
+document.addEventListener("visibilitychange", keepAwake);
+function pauseTimer(){
+  if(!timer.running) return;
+  timer.base += Date.now() - timer.start;
+  timer.running = false;
+  clearInterval(timer.tick); letSleep();
+  applyTime(); renderClock();
+}
+function stopAndClearTimer(){
+  clearInterval(timer.tick);
+  timer.running = false; timer.base = 0; letSleep();
+  renderClock();
+}
+$("startBtn").addEventListener("click", function(){
+  if(timer.running){ pauseTimer(); return; }
+  if(timer.base === 0){ laps = []; renderLaps(); }
+  timer.running = true; timer.start = Date.now(); dirty = true;
+  timer.tick = setInterval(renderClock, 200); keepAwake();
+  renderClock();
+});
+$("lapBtn").addEventListener("click", function(){
+  if(!timer.running) return;
+  laps.push({t:fmtSec(elapsed()), g:""}); renderLaps();
+});
+$("laps").addEventListener("input", function(e){
+  var l = laps[+e.target.dataset.lap]; if(!l) return;
+  l.g = num(e.target.value) || ""; dirty = true;
+});
+$("laps").addEventListener("keydown", function(e){
+  if(e.key !== "Enter") return;
+  e.preventDefault();
+  var next = $("laps").querySelector('[data-lap="'+(+e.target.dataset.lap + 1)+'"]');
+  if(next) next.focus(); else e.target.blur();
+});
+$("resetBtn").addEventListener("click", function(){ laps = []; renderLaps(); stopAndClearTimer(); });
+$("applyBtn").addEventListener("click", function(){
+  if(!applyTime()){ toast("타이머를 먼저 실행해 주세요"); return; }
+  var total = Math.round(laps.reduce(function(sum, l){ return sum + (+l.g || 0); }, 0) * 100) / 100;
+  if(!total){ toast("추출 시간 " + $("time").value + " 적용"); return; }
+  $("water").value = total;
+  updateRatio(); syncChips();
+  toast("추출 시간(" + $("time").value + ")과 물 양(" + total + "g)이 적용되었습니다.");
+});
+
+/* ───────── 가이드 배너 ───────── */
+function setGuide(g){
+  guideSteps = g && g.steps ? g.steps : [];
+  $("guide").hidden = !g;
+  if(!g) { renderClock(); return; }
+  $("guideTitle").textContent = g.title;
+  $("guideBody").innerHTML =
+    (guideSteps.length ? '<ol class="steps">' + guideSteps.map(function(s){ return "<li><b>"+esc(s[0])+"</b><span>"+esc(s[1])+"</span></li>"; }).join("") + "</ol>" : "") +
+    (g.tip ? '<p class="tip">'+esc(g.tip)+"</p>" : "");
+  $("guideBody").hidden = false;
+  $("guideToggle").textContent = "접기"; $("guideToggle").setAttribute("aria-expanded","true");
+  renderClock();
+}
+$("guideToggle").addEventListener("click", function(){
+  var open = $("guideBody").hidden;
+  $("guideBody").hidden = !open;
+  this.textContent = open ? "접기" : "펼치기";
+  this.setAttribute("aria-expanded", String(open));
+});
+$("guideClose").addEventListener("click", function(){ setGuide(null); });
+
+/* ───────── 별점 ───────── */
+var STAR_PATH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.3l2.9 6.1 6.6.8-4.9 4.6 1.300 6.6L12 17.100 6.100 20.4l1.300-6.600-4.9-4.600 6.600-.8z"/></svg>';
+function starsHTML(v){
+  var h = "";
+  for(var i=1;i<=5;i++){
+    var w = v >= i ? 100 : (v >= i - .5 ? 50 : 0);
+    h += '<span class="star">'+STAR_PATH+'<i style="width:'+w+'%">'+STAR_PATH+"</i></span>";
+  }
+  return h;
+}
+var score = 0, mode = "hot", picked = [], editingId = null, dirty = false, dateTouched = false;
+function setScore(v){
+  score = Math.min(5, Math.max(0, v));
+  $("starInput").innerHTML = starsHTML(score);
+  $("starInput").setAttribute("aria-valuenow", score);
+  $("starInput").setAttribute("aria-valuetext", score ? score + "점" : "미평가");
+  $("starValue").textContent = score ? score.toFixed(1) + "점" : "미평가";
+}
+function userScore(v){ setScore(v); dirty = true; }
+function scoreAt(x){
+  var stars = $$("#starInput .star");
+  for(var i=0;i<stars.length;i++){
+    var r = stars[i].getBoundingClientRect();
+    if(x <= r.right) return i + (x < r.left + r.width/2 ? .5 : 1);
+  }
+  return 5;
+}
+(function(){
+  var el = $("starInput"), startX = null, dragging = false;
+  el.addEventListener("pointerdown", function(e){ if(e.button > 0) return; startX = e.clientX; dragging = false; });
+  el.addEventListener("pointermove", function(e){
+    if(startX === null) return;
+    if(!dragging && Math.abs(e.clientX - startX) > 8){ dragging = true; try{ el.setPointerCapture(e.pointerId); }catch(_){} }
+    if(dragging) userScore(scoreAt(e.clientX));
+  });
+  el.addEventListener("pointerup", function(e){ if(startX !== null) userScore(scoreAt(e.clientX)); startX = null; });
+  el.addEventListener("pointercancel", function(){ startX = null; });
+  el.addEventListener("keydown", function(e){
+    if(e.key === "ArrowRight" || e.key === "ArrowUp"){ userScore(score + .5); e.preventDefault(); }
+    if(e.key === "ArrowLeft" || e.key === "ArrowDown"){ userScore(score - .5); e.preventDefault(); }
+  });
+})();
+$("starUp").addEventListener("click", function(){ userScore(score + .5); });
+$("starDown").addEventListener("click", function(){ userScore(score - .5); });
+$("starClear").addEventListener("click", function(){ userScore(0); });
+
+/* ───────── 입력 폼 ───────── */
+function flavorDesc(name){ return flavorOf(name).desc; }
+function showFlavorGuide(name){
+  $("flavorGuide").innerHTML = name ? "<b>" + esc(name) + "</b>" + esc(flavorDesc(name)) : "맛 칩을 누르면 설명이 여기에 표시됩니다.";
+}
+function showTip(btn){
+  var tip = $("tooltip");
+  tip.textContent = flavorDesc(btn.dataset.flavor);
+  var r = btn.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  var left = Math.max(12, Math.min(r.left + r.width/2 - w/2, document.documentElement.clientWidth - w - 12));
+  var top = r.top - h - 8;
+  if(top < document.querySelector(".topbar").offsetHeight + 8) top = r.bottom + 8;
+  tip.style.left = left + "px"; tip.style.top = top + "px";
+  tip.classList.add("show");
+}
+function hideTip(){ $("tooltip").classList.remove("show"); }
+function renderFlavors(){
+  hideTip();
+  var etc = picked.filter(function(p){ return flavorOf(p).group === OTHER_FLAVOR; });
+  var groups = FLAVORS.map(function(g){ return [g, g.items.map(function(f){ return f[0]; })]; });
+  if(etc.length) groups.push([OTHER_FLAVOR, etc]);
+  $("flavors").innerHTML = groups.map(function(x){
+    return '<div role="group" aria-label="'+esc(x[0].name)+'" '+flavorStyle(x[0])+'><div class="flavor-name">'+esc(x[0].name)+'</div><div class="flavors">' + x[1].map(function(n){
+      return '<button type="button" class="flavor" data-flavor="'+esc(n)+'" aria-pressed="'+(picked.indexOf(n)>=0)+'">'+esc(n)+"</button>";
+    }).join("") + "</div></div>";
+  }).join("");
+  showFlavorGuide("");
+}
+$("flavors").addEventListener("click", function(e){
+  var b = e.target.closest("[data-flavor]"); if(!b) return;
+  var n = b.dataset.flavor, i = picked.indexOf(n);
+  if(i < 0) picked.push(n); else picked.splice(i,1);
+  b.setAttribute("aria-pressed", String(i < 0)); dirty = true;
+  showFlavorGuide(n); updateNotes();
+});
+$("flavors").addEventListener("pointerover", function(e){
+  var b = e.target.closest("[data-flavor]");
+  if(b && e.pointerType === "mouse") showTip(b);
+});
+$("flavors").addEventListener("pointerout", function(e){ if(e.target.closest("[data-flavor]")) hideTip(); });
+$("flavors").addEventListener("focusin", function(e){ if(e.target.matches(":focus-visible")) showTip(e.target); });
+$("flavors").addEventListener("focusout", hideTip);
+window.addEventListener("scroll", hideTip, {passive:true});
+
+/* 최근 값 3개 + 자주 쓰는 값으로 최대 6개 */
+function recentValues(field){
+  var isBean = field === "bean";
+  var sorted = records.concat(isBean ? beanRecs() : []).sort(byNewest);
+  var count = new Map(), order = [], names = new Map();
+  sorted.forEach(function(r){
+    var v = r[field]; if(!v) return;
+    if(isBean){ var nk = beanKey(v); if(!names.has(nk)) names.set(nk, v); v = names.get(nk); }
+    if(!count.has(v)){ count.set(v,0); order.push(v); }
+    count.set(v, count.get(v)+1);
+  });
+  var out = order.slice(0,3);
+  order.slice(3).sort(function(a,b){ return count.get(b) - count.get(a); }).forEach(function(v){ if(out.length < 6) out.push(v); });
+  /* 등록해 둔 원두는 최대 12개까지 더 표시 */
+  if(isBean) return out.concat(order.filter(function(v){ return out.indexOf(v) < 0 && beans.some(function(b){ return beanKey(b.bean) === beanKey(v); }); })).slice(0,12);
+  /* 기본 칩은 항상 표시 (띄어쓰기·대소문자만 다른 값은 기본 칩 하나로 합침) */
+  var key = function(v){ return v.replace(/\s/g,"").toLowerCase(); };
+  var defaults = DEFAULT_CHIPS[field] || [];
+  defaults.forEach(function(d){
+    var same = out.filter(function(v){ return key(v) === key(d); });
+    if(!same.length) return;
+    var at = out.indexOf(same[0]);
+    out = out.filter(function(v){ return key(v) !== key(d); });
+    out.splice(at, 0, d);
+  });
+  var missing = defaults.filter(function(d){ return out.indexOf(d) < 0; });
+  var room = Math.max(3, 6 - defaults.length);
+  return out.filter(function(v){ return defaults.indexOf(v) >= 0 || room-- > 0; }).concat(missing);
+}
+function renderRecent(){
+  $$(".recent").forEach(function(box){
+    box.innerHTML = (box.dataset.for === "grind" ? grindValues() : recentValues(box.dataset.for)).map(miniHTML).join("");
+  });
+  syncChips();
+}
+function miniHTML(v){ return '<button type="button" class="mini" data-value="'+esc(v)+'">'+esc(v)+"</button>"; }
+/* 기본 분쇄도 + 최근에 쓴 클릭 수 5개 */
+function grindValues(){
+  var clicks = [];
+  records.slice().sort(byNewest).forEach(function(r){
+    if(clicks.length < 5 && r.grind.length <= 14 && /\d/.test(r.grind) && clicks.indexOf(r.grind) < 0) clicks.push(r.grind);
+  });
+  return GRINDS.concat(clicks);
+}
+$$(".quick").forEach(function(box){ box.innerHTML = QUICK[box.dataset.for].map(miniHTML).join(""); });
+/* 입력값과 같은 칩을 강조 */
+function syncChips(){
+  $$('.quick .mini, .recent[data-for="grind"] .mini').forEach(function(b){
+    b.setAttribute("aria-pressed", String($(b.parentNode.dataset.for).value.trim() === b.dataset.value));
+  });
+}
+$("form").addEventListener("click", function(e){
+  var b = e.target.closest(".mini"); if(!b) return;
+  $(b.parentNode.dataset.for).value = b.dataset.value; dirty = true;
+  if(b.parentNode.dataset.for === "bean") fillBean(true);
+  updateRatio(); syncChips();
+});
+
+/* 원두 이름이 예전 기록과 같으면 원두 스펙을 불러옵니다. 이름보다 먼저 고른 값은 유지 */
+var lastBean = "", early = {};
+function beanKey(v){ return v.trim().replace(/\s+/g," ").toLowerCase(); }
+function markEarly(k){ if(!$("bean").value.trim()) early[k] = true; }
+function fillBean(force){
+  var k = beanKey($("bean").value);
+  if(k === lastBean && !force) return false;
+  lastBean = k;
+  if(!k) return false;
+  var r = records.concat(beanRecs()).filter(function(x){ return x.id !== editingId && beanKey(x.bean) === k && (x.blend || x.roast || x.process || x.roastDate); }).sort(byNewest)[0];
+  if(r){
+    ["blend","roast","process"].forEach(function(f){ if(!(early[f] && beanOpts[f])) setOpt(f, r[f]); });
+    if(!(early.roastDate && $("roastDate").value)) $("roastDate").value = r.roastDate;
+    updateAge(); dirty = true;
+    toast("기존 원두 스펙을 불러왔습니다.");
+  }
+  early = {};
+  return !!r;
+}
+$("bean").addEventListener("change", function(){ fillBean(); });
+$("roastDate").addEventListener("input", function(){ markEarly("roastDate"); });
+
+var senses = {};
+function noteBadges(o){
+  var n = SENSES.filter(function(x){ return o[x[0]]; }).length, out = [];
+  if((o.flavors || []).length) out.push("노트 " + o.flavors.length);
+  if(n) out.push("감각 " + n + "/5");
+  if(String(o.memo || "").trim()) out.push("감상평");
+  return out.map(function(t){ return "<span>" + t + "</span>"; }).join("");
+}
+function updateNotes(){ $("noteBadges").innerHTML = noteBadges(Object.assign({flavors:picked, memo:$("memo").value}, senses)); }
+function setFold(btn, wrap, open){ btn.setAttribute("aria-expanded", String(open)); wrap.classList.toggle("open", open); }
+$("noteBtn").addEventListener("click", function(){ hideTip(); setFold(this, $("noteWrap"), !$("noteWrap").classList.contains("open")); });
+function renderSenses(){
+  $$("#senses .sense").forEach(function(row){
+    var v = senses[row.dataset.sense] || 0;
+    $$("button", row).forEach(function(b){ var n = +b.dataset.n; b.classList.toggle("on", n <= v); b.setAttribute("aria-pressed", String(n === v)); });
+    row.querySelector("output").textContent = v || "–";
+  });
+}
+$("senses").innerHTML = SENSES.map(function(x){
+  return '<div class="sense" data-sense="'+x[0]+'" role="group" aria-label="'+x[1]+'"><span>'+x[1]+'</span><div class="sense-dots">' +
+    [1,2,3,4,5].map(function(n){ return '<button type="button" data-n="'+n+'" aria-label="'+x[1]+" "+n+'점"></button>'; }).join("") + "</div><output></output></div>";
+}).join("");
+$("senses").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if(!b) return;
+  var k = b.closest(".sense").dataset.sense, n = +b.dataset.n;
+  senses[k] = senses[k] === n ? "" : n; dirty = true;
+  renderSenses(); updateNotes();
+});
+function hasSense(o){ return SENSES.some(function(x){ return o[x[0]]; }); }
+function radarHTML(r){
+  var cx = 130, cy = 106, R = 70;
+  var at = function(i, d){ var a = (i*72 - 90)*Math.PI/180; return [(cx + d*Math.cos(a)).toFixed(1), (cy + d*Math.sin(a)).toFixed(1)]; };
+  var poly = function(f){ return SENSES.map(function(x,i){ return at(i, f(x,i)).join(","); }).join(" "); };
+  var val = function(x){ return (r[x[0]] || 0)/5*R; };
+  var h = "";
+  for(var n=1;n<=5;n++) h += '<polygon class="web" points="'+poly(function(){ return R*n/5; })+'"/>';
+  SENSES.forEach(function(x,i){ var p = at(i,R); h += '<line class="web" x1="'+cx+'" y1="'+cy+'" x2="'+p[0]+'" y2="'+p[1]+'"/>'; });
+  h += '<polygon class="area" points="'+poly(val)+'"/>';
+  SENSES.forEach(function(x,i){
+    var p = at(i, val(x)), t = at(i, R + 12);
+    if(r[x[0]]) h += '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="2.5"/>';
+    h += '<text x="'+t[0]+'" y="'+(+t[1] + (i === 0 ? -2 : i === 2 || i === 3 ? 10 : 4))+'" text-anchor="'+(i === 0 ? "middle" : i < 3 ? "start" : "end")+'">'+x[1]+" <tspan>"+(r[x[0]] || "–")+"</tspan></text>";
+  });
+  return '<svg class="radar" viewBox="0 0 260 200" role="img" aria-label="감각 밸런스: '+SENSES.map(function(x){ return x[1] + " " + (r[x[0]] || "미입력"); }).join(", ")+'">'+h+"</svg>";
+}
+
+function setMode(m){
+  mode = m;
+  $$(".seg button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.mode === m)); });
+  $("iceWrap").classList.toggle("open", m === "ice");
+  updateRatio();
+}
+$$(".seg button").forEach(function(b){ b.addEventListener("click", function(){ setMode(b.dataset.mode); dirty = true; }); });
+function updateRatio(){
+  var dose = num($("dose").value), water = num($("water").value), ice = num($("ice").value);
+  var a = ratioText(dose, water);
+  $("ratio").textContent = a ? "추출 " + a : ""; $("ratio").hidden = !a;
+  var b = mode === "ice" && ice > 0 ? ratioText(dose, (water || 0) + ice) : "";
+  $("iceRatio").textContent = b ? "얼음 포함 " + b : ""; $("iceRatio").hidden = !b;
+}
+["dose","water","ice"].forEach(function(id){ $(id).addEventListener("input", updateRatio); });
+$("form").addEventListener("input", function(e){ dirty = true; syncChips(); updateNotes(); if(e.target.id === "date") dateTouched = true; });
+$("time").addEventListener("blur", function(){ this.value = normTime(this.value); });
+
+var beanOpts = {blend:"", roast:"", process:""};
+var OPT = {
+  rec:{root:$("form"), v:beanOpts, etc:$("processEtc"), touch:function(k){ dirty = true; markEarly(k); }},
+  bean:{root:$("beanBox"), v:{blend:"", roast:"", process:""}, etc:$("bProcessEtc"), touch:function(){ beanDirty = true; }}
+};
+Object.keys(OPT).forEach(function(scope){
+  var s = OPT[scope];
+  $$(".opts", s.root).forEach(function(box){
+    var k = box.dataset.opt;
+    box.innerHTML = (k === "roast" ? ROASTS : k === "blend" ? BLENDS.map(function(n){ return [n]; }) : PROCESSES.map(function(p){ return [p[0]]; }).concat([[ETC]])).map(function(o){
+      return '<button type="button" data-value="'+o[0]+'" aria-pressed="false"'+(o[1] ? ' style="--rc:'+o[1]+';--rd:'+o[2]+';--rt:'+o[3]+'"' : "")+">"+o[0]+"</button>";
+    }).join("");
+    box.addEventListener("click", function(e){
+      var b = e.target.closest("button"); if(!b) return;
+      var v = b.getAttribute("aria-pressed") === "true" ? "" : b.dataset.value;
+      if(k === "process" && v === ETC) v = s.etc.value.trim() || ETC;
+      setOpt(k, v, scope, true); s.touch(k);
+    });
+  });
+  s.etc.addEventListener("input", function(){ s.v.process = this.value.trim() || ETC; s.touch("process"); });
+});
+/* keep: 칩을 오가는 동안 직접 입력한 글을 지우지 않음 */
+function setOpt(k, v, scope, keep){
+  var s = OPT[scope || "rec"], chip = v;
+  s.v[k] = v;
+  if(k === "process"){
+    chip = processChip(v);
+    if(!keep) s.etc.value = chip === ETC && v !== ETC ? v : "";
+    s.etc.closest(".reveal").classList.toggle("open", chip === ETC);
+  }
+  $$('.opts[data-opt="'+k+'"] button', s.root).forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.value === chip)); });
+}
+function showAge(el, t){
+  el.hidden = !t;
+  el.innerHTML = t && t !== "-" ? t + "<small> · 로스팅 후 " + t.slice(2) + "일</small>" : t;
+}
+function updateAge(){ showAge($("age"), ageText($("roastDate").value, $("date").value)); }
+["roastDate","date"].forEach(function(id){ ["input","change"].forEach(function(ev){ $(id).addEventListener(ev, updateAge); }); });
+
+function fillForm(r, opts){
+  opts = opts || {};
+  stopAndClearTimer();
+  TEXT_FIELDS.forEach(function(f){ $(f).value = r[f] == null ? "" : r[f]; });
+  $("date").value = r.date || todayStr();
+  picked = (r.flavors || []).slice();
+  laps = (r.laps || []).map(lapOf);
+  editingId = opts.editingId || null;
+  dateTouched = !!editingId;
+  setOpt("blend", blendOf(r.blend)); setOpt("roast", roastOf(r.roast)); setOpt("process", processOf(r.process)); updateAge();
+  lastBean = beanKey($("bean").value); early = {};
+  senses = addSenses({}, r); renderSenses();
+  setScore(r.rating || 0); setMode(r.mode || "hot");
+  renderFlavors(); renderLaps(); renderRecent();
+  setGuide(opts.guide || null);
+  setFold($("noteBtn"), $("noteWrap"), false); updateNotes();
+  $("editing").hidden = !editingId;
+  $("saveBtn").textContent = editingId ? "수정 저장" : "기록 저장";
+  dirty = false;
+}
+function confirmDiscard(){
+  if(!dirty && !timer.running) return Promise.resolve(true);
+  return ask("작성 중인 내용이 있어요", "저장하지 않은 입력과 타이머가 사라집니다.", [{label:"버리고 계속", value:true, cls:"primary"}]).then(Boolean);
+}
+$("clearBtn").addEventListener("click", function(){ confirmDiscard().then(function(ok){ if(ok) fillForm({}); }); });
+$("cancelEdit").addEventListener("click", function(){ confirmDiscard().then(function(ok){ if(ok){ fillForm({}); showView("history"); } }); });
+
+var openIds = new Set(), noteIds = new Set();
+/* form 제출(submit)은 파일 미리보기처럼 제한된 환경에서 차단되므로 클릭으로 직접 저장합니다 */
+function saveRecord(){
+  if(!$("bean").value.trim()){
+    toast("원두 이름을 입력해 주세요.", "error");
+    $("bean").focus();
+    return;
+  }
+  var rec, wasEdit = !!editingId, stored;
+  try{
+    pauseTimer();
+    $("time").value = normTime($("time").value);
+    var data = {id: editingId || uid(), blend: beanOpts.blend, roast: beanOpts.roast, mode: mode, rating: score, flavors: picked.slice(), laps: laps, process: beanOpts.process};
+    addSenses(data, senses);
+    TEXT_FIELDS.forEach(function(f){ data[f] = $(f).value; });
+    data.date = dateTouched && $("date").value ? $("date").value : todayStr();
+    rec = clean(data);
+    var i = records.findIndex(function(r){ return r.id === rec.id; });
+    if(i >= 0) records[i] = rec; else records.push(rec);
+    stored = persist();
+    if(!stored) unsaved = true;
+    fillForm({});
+    openIds = new Set([rec.id]);
+    $("search").value = "";
+    $("bestOnly").checked = false;
+    showView("history");
+  }catch(e){
+    toast("저장 중 오류가 발생했습니다: " + e.message, "error");
+    return;
+  }
+  if(stored) toast(wasEdit ? "기록이 수정되었습니다." : "기록이 저장되었습니다.", "success");
+  else toast("브라우저에 저장하지 못했습니다. 창을 닫으면 사라지니 Chrome/Edge에서 파일을 열어 주세요.", "error");
+}
+$("saveBtn").addEventListener("click", saveRecord);
+$("form").addEventListener("submit", function(e){ e.preventDefault(); });
+$("form").addEventListener("keydown", function(e){
+  if(e.key !== "Enter" || e.target.tagName !== "INPUT" || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  if(e.target.id === "bean" && fillBean()) return;
+  saveRecord();
+});
+
+/* ───────── 원두만 기록하기 ───────── */
+var beanEditId = null, beanDirty = false;
+function updateBeanAge(){ showAge($("bAge"), ageText($("bRoastDate").value, todayStr())); }
+function fillBeanForm(b, id){
+  beanEditId = id || null;
+  $("bName").value = b.bean || ""; $("bRoastDate").value = b.roastDate || "";
+  ["blend","roast","process"].forEach(function(k){ setOpt(k, b[k] || "", "bean"); });
+  updateBeanAge();
+  $("bEditing").hidden = !beanEditId;
+  $("bSave").textContent = beanEditId ? "수정 저장" : "원두 저장";
+  beanDirty = false;
+}
+function leaveBean(){
+  if(!beanDirty) return Promise.resolve(true);
+  return ask("작성 중인 원두가 있어요", "저장하지 않은 내용이 사라집니다.", [{label:"버리고 계속", value:true, cls:"primary"}]).then(Boolean);
+}
+function storeBeans(next){
+  try{ localStorage.setItem(BEANS, JSON.stringify(next)); }
+  catch(e){ toast("저장 공간에 쓸 수 없어 원두를 저장하지 못했습니다.", "error"); return false; }
+  beans = next;
+  backupNow(true); cloudTouch();
+  renderRecent(); renderBeans();
+  return true;
+}
+function saveBean(){
+  var name = $("bName").value.trim(), v = OPT.bean.v, id = beanEditId;
+  if(!name){ toast("원두 이름을 입력해 주세요.", "error"); $("bName").focus(); return; }
+  var old = beans.find(function(b){ return b.id === id; });
+  var dup = old && beanKey(old.bean) === beanKey(name) ? null : beans.find(function(b){ return b.id !== id && beanKey(b.bean) === beanKey(name); });
+  var go = dup ? ask("이미 등록된 원두예요", dup.bean + "\n기존 등록 내용을 지금 입력한 스펙으로 바꿉니다.", [{label:"바꾸기", value:true, cls:"primary"}]) : Promise.resolve(true);
+  go.then(function(ok){
+    if(!ok) return;
+    var keepId = id || (dup && dup.id) || uid();
+    var item = {id:keepId, rev:uid(), date:todayStr(), bean:name, blend:v.blend, roast:v.roast, process:processOf(v.process), roastDate:normDate($("bRoastDate").value)};
+    if(!storeBeans([item].concat(beans.filter(function(b){ return b.id !== keepId && b !== dup; })))) return;
+    fillBeanForm({});
+    toast(id || dup ? "원두 정보가 수정되었습니다." : "원두가 등록되었습니다.", "success");
+  });
+}
+function renderBeans(){
+  var list = sortedBeans();
+  $("beanCount").textContent = list.length ? list.length + "종" : "";
+  $("beanList").innerHTML = list.map(function(b){
+    var age = ageText(b.roastDate, todayStr());
+    var meta = [b.blend, b.roast, b.process, b.roastDate ? "로스팅 " + b.roastDate : ""].filter(Boolean).join(" · ");
+    return '<article class="card preset bean-card"><div class="preset-head"><div><h3>'+esc(b.bean)+(age && age !== "-" ? '<span class="pill ratio" title="로스팅 후 경과일">'+age+"</span>" : "")+'</h3><p class="source">'+esc(meta || "스펙 미입력")+"</p></div>" +
+      '<div class="card-btns"><button type="button" class="icon-btn" data-edit-bean="'+esc(b.id)+'" aria-label="'+esc(b.bean)+' 수정">수정</button><button type="button" class="icon-btn text-danger" data-del-bean="'+esc(b.id)+'" aria-label="'+esc(b.bean)+' 삭제">삭제</button></div></div></article>';
+  }).join("") || '<div class="empty">아직 등록된 원두가 없습니다.<br>등록하면 기록하기의 원두 이름 칩에 나타납니다.</div>';
+}
+$("beanBox").addEventListener("input", function(){ beanDirty = true; });
+["input","change"].forEach(function(ev){ $("bRoastDate").addEventListener(ev, updateBeanAge); });
+$("beanBox").addEventListener("keydown", function(e){
+  if(e.key !== "Enter" || e.target.tagName !== "INPUT" || e.isComposing || e.keyCode === 229) return;
+  e.preventDefault(); saveBean();
+});
+$("bSave").addEventListener("click", saveBean);
+["bClear","bCancel"].forEach(function(id){ $(id).addEventListener("click", function(){ leaveBean().then(function(ok){ if(ok) fillBeanForm({}); }); }); });
+$("beanList").addEventListener("click", function(e){
+  var ed = e.target.closest("[data-edit-bean]"), del = e.target.closest("[data-del-bean]");
+  if(!ed && !del) return;
+  var id = ed ? ed.dataset.editBean : del.dataset.delBean;
+  var b = beans.find(function(x){ return x.id === id; }); if(!b) return;
+  if(ed){
+    leaveBean().then(function(ok){ if(ok){ fillBeanForm(b, id); window.scrollTo(0,0); } });
+    return;
+  }
+  ask("이 원두를 삭제할까요?", b.bean + "\n추출 기록은 지워지지 않습니다.", [{label:"삭제", value:true, cls:"danger"}]).then(function(ok){
+    if(!ok || !storeBeans(beans.filter(function(x){ return x.id !== id; }))) return;
+    if(beanEditId === id) fillBeanForm({});
+    toast("삭제했습니다");
+  });
+});
+
+/* ───────── 히스토리 ───────── */
+function visibleRecords(){
+  var list = records.slice();
+  var best = $("bestOnly").checked;
+  if(best){
+    var map = new Map();
+    list.forEach(function(r){
+      var k = r.bean.trim().toLowerCase();
+      if(!k || !r.rating) return;
+      var cur = map.get(k);
+      if(!cur || r.rating > cur.rating || (r.rating === cur.rating && byNewest(r, cur) < 0)) map.set(k, r);
+    });
+    list = Array.from(map.values());
+  }
+  var q = $("search").value.trim().toLowerCase();
+  if(q) list = list.filter(function(r){ return r.bean.toLowerCase().indexOf(q) >= 0; });
+  var byRating = $("sort").value === "rating";
+  list.sort(function(a,b){ return (byRating ? b.rating - a.rating : 0) || byNewest(a,b); });
+  return list;
+}
+function itemHTML(r){
+  var open = openIds.has(r.id), best = $("bestOnly").checked;
+  var main = ratioText(r.dose, r.water);
+  var iced = r.mode === "ice" && r.ice > 0 ? ratioText(r.dose, (r.water || 0) + r.ice) : "";
+  var age = ageText(r.roastDate, r.date);
+  var chip = function(f){ return '<span class="fl" '+flavorStyle(flavorOf(f).group)+'>'+esc(f)+"</span>"; };
+  var stars = r.rating ? '<span class="score"><span class="stars" aria-hidden="true">'+starsHTML(r.rating)+"</span>"+r.rating.toFixed(1)+"</span>" : '<span class="unrated">미평가</span>';
+  var h = '<article class="item'+(open?" open":"")+'" data-id="'+esc(r.id)+'">' +
+    '<button type="button" class="summary" aria-expanded="'+open+'">' +
+      '<span class="row"><span class="bean">'+esc(r.bean || "이름 없는 원두")+"</span>" +
+        (best ? '<span class="pill best">BEST</span>' : "") +
+        '<span class="pill '+(r.mode==="ice"?"ice":"hot")+'">'+(r.mode==="ice"?"아이스":"핫")+"</span>" +
+        (main ? '<span class="pill ratio">'+main+"</span>" : "") +
+        (iced ? '<span class="pill ice">최종 '+iced+"</span>" : "") +
+      "</span>" +
+      '<span class="row">'+stars+r.flavors.slice(0,3).map(chip).join("") +
+        (r.flavors.length > 3 ? '<span class="count">+'+(r.flavors.length-3)+"</span>" : "") +
+        '<span class="date">'+(age && age !== "-" ? '<span class="pill ratio" title="로스팅 후 경과일">'+age+"</span>" : "")+esc(r.date)+"</span></span>" +
+    "</button>";
+  if(!open) return h + "</article>";
+  var unit = function(v,u){ return v === "" ? "-" : v + u; };
+  var params = [["싱글/블렌드",r.blend],["배전도",r.roast],["가공방식",r.process],["로스팅 날짜",r.roastDate],["로스팅 경과일",age]].filter(function(p){ return p[1]; }).concat([["그라인더",r.grinder||"-"],["분쇄도",r.grind||"-"],["드리퍼",r.dripper||"-"],["온도",unit(r.temp,"°C")],["원두량",unit(r.dose,"g")],["물 양",unit(r.water,"g")]]);
+  if(r.mode === "ice") params.push(["얼음량",unit(r.ice,"g")]);
+  params.push(["추출 시간",r.time||"-"]);
+  return h + '<div class="detail"><dl class="params">' +
+    params.map(function(p){ return "<div><dt>"+p[0]+"</dt><dd>"+esc(p[1])+"</dd></div>"; }).join("") + "</dl>" +
+    (r.laps.length ? '<div class="block"><span class="label">랩 기록</span><div class="row">'+r.laps.map(function(l,i){ return '<span class="tag lap-tag">'+(i+1)+"차 "+esc(l.t)+(l.g ? " · <b>"+esc(l.g)+"g</b>" : "")+"</span>"; }).join("")+"</div></div>" : "") +
+    '<button type="button" class="fold-btn" data-act="more" aria-expanded="'+noteIds.has(r.id)+'"><span>감각 밸런스 · 감상평 <span class="more-label">'+(noteIds.has(r.id) ? "접기" : "보기")+'</span></span><span class="badges">'+noteBadges(r)+'</span></button><div class="reveal'+(noteIds.has(r.id) ? " open" : "")+'"><div><div class="inner">' +
+    (hasSense(r) ? '<div class="block"><span class="label">감각 밸런스</span>'+radarHTML(r)+"</div>" : "") +
+    (r.flavors.length ? '<div class="block"><span class="label">테이스팅 노트</span><div class="row">'+r.flavors.map(chip).join("")+"</div></div>" : "") +
+    '<div class="block"><span class="label">감상평</span><p class="memo">'+esc(r.memo || "아직 감상평이 없습니다.")+"</p></div></div></div></div>" +
+    '<div class="item-actions"><button type="button" class="btn accent" data-act="copy">이 레시피로 다시 내리기 (복사)</button><button type="button" class="btn" data-act="edit">수정</button><button type="button" class="btn danger" data-act="delete">삭제</button></div></div></article>';
+}
+function renderHistory(){
+  var list = visibleRecords();
+  $("count").textContent = "전체 " + records.length + "건" + (list.length !== records.length ? " 중 " + list.length + "건 표시" : "");
+  var msg = !records.length ? "아직 기록이 없습니다.<br>첫 번째 커피를 기록해 보세요." :
+    ($("bestOnly").checked ? "조건에 맞는 베스트 기록이 없습니다.<br>원두 이름과 별점이 있는 기록만 표시됩니다." : "검색 결과가 없습니다.");
+  $("list").innerHTML = list.length ? list.map(itemHTML).join("") : '<div class="empty">'+msg+"</div>";
+}
+$("search").addEventListener("input", renderHistory);
+$("sort").addEventListener("change", renderHistory);
+$("bestOnly").addEventListener("change", renderHistory);
+$("list").addEventListener("click", function(e){
+  var item = e.target.closest(".item"); if(!item) return;
+  var id = item.dataset.id;
+  var r = records.find(function(x){ return x.id === id; }); if(!r) return;
+  var act = e.target.closest("[data-act]");
+  if(!act){
+    if(!e.target.closest(".summary")) return;
+    if(openIds.has(id)) openIds.delete(id); else openIds.add(id);
+    renderHistory();
+    var again = $$(".item").find(function(x){ return x.dataset.id === id; });
+    if(again) again.querySelector(".summary").focus({preventScroll:true});
+    return;
+  }
+  if(act.dataset.act === "more"){
+    var on = !noteIds.has(id);
+    if(on) noteIds.add(id); else noteIds.delete(id);
+    act.querySelector(".more-label").textContent = on ? "접기" : "보기";
+    setFold(act, act.nextElementSibling, on);
+    return;
+  }
+  if(act.dataset.act === "delete"){
+    ask("이 기록을 삭제할까요?", (r.bean || "이름 없는 원두") + " · " + r.date + "\n삭제하면 되돌릴 수 없습니다.", [{label:"삭제", value:true, cls:"danger"}]).then(function(ok){
+      if(!ok) return;
+      records = records.filter(function(x){ return x.id !== id; });
+      persist(); openIds.delete(id);
+      if(editingId === id) fillForm({});
+      renderRecent(); renderHistory(); toast("삭제했습니다");
+    });
+    return;
+  }
+  confirmDiscard().then(function(ok){
+    if(!ok) return;
+    if(act.dataset.act === "edit") fillForm(r, {editingId:r.id});
+    else{
+      var copy = Object.assign(addSenses(Object.assign({}, r), {}), {date:todayStr(), rating:0, memo:"", flavors:[], laps:[]});
+      var tip = "지난 추출: " + (r.time || "시간 미기록") + (r.rating ? " · " + r.rating.toFixed(1) + "점" : "") + (r.memo ? "\n" + r.memo : "");
+      var steps = r.laps.map(function(l,i){ return [l.t, (i+1) + "차 랩" + (l.g ? " · " + l.g + "g" : "")]; });
+      fillForm(copy, {guide:{title:"이전 기록 참고 · " + (r.bean || "이름 없는 원두"), steps:steps, tip:tip}});
+      dirty = true;
+    }
+    showView("record");
+  });
+});
+
+/* ───────── 추천 레시피 ───────── */
+var presetFilter = "전체", shown = [];
+var RECIPES = "coffeeLog.recipes.v1";
+function loadRecipes(){
+  try{
+    return (JSON.parse(localStorage.getItem(RECIPES)) || []).map(function(p){
+      return {id:String(p.id || uid()), name:String(p.name || "새 레시피"), source:"직접 추가", dripper:String(p.dripper || ""), grind:String(p.grind || ""),
+        roast:roastRef(p.roast), temp:num(p.temp), dose:num(p.dose), water:num(p.water), time:normTime(p.time), mode:num(p.ice) ? "ice" : "hot", ice:num(p.ice) || "",
+        steps:Array.isArray(p.steps) ? p.steps.map(function(s){ return [String(s[0]), String(s[1])]; }) : [], tip:""};
+    });
+  }catch(e){ return []; }
+}
+var recipes = loadRecipes();
+function storeRecipes(next){
+  try{ localStorage.setItem(RECIPES, JSON.stringify(next)); }
+  catch(e){ toast("저장 공간에 쓸 수 없어 레시피를 저장하지 못했습니다.", "error"); return false; }
+  recipes = next; cloudTouch();
+  if(presetFilter === "내 레시피" && !recipes.length) presetFilter = "전체";
+  renderPresets();
+  return true;
+}
+function deleteRecipe(id){
+  var p = recipes.find(function(x){ return x.id === id; }); if(!p) return;
+  ask("이 레시피를 삭제할까요?", p.name, [{label:"삭제", value:true, cls:"danger"}]).then(function(ok){
+    if(ok && storeRecipes(recipes.filter(function(x){ return x.id !== id; }))){ if(recipeId === id) resetRecipeBox(); toast("삭제했습니다"); }
+  });
+}
+
+/* 텍스트 분석 */
+var G = "(\\d+(?:\\.\\d+)?)\\s*(?:g(?![a-z])|그램|grams?|ml|mL|cc)";
+var T = "(?:\\d{1,2}\\s*:\\s*[0-5]\\d(?!\\d)|\\d{1,2}\\s*['′’]\\s*[0-5]\\d(?!\\d)|\\d{1,2}\\s*분(?![쇄할])(?:\\s*\\d{1,2}\\s*초)?|\\d{1,3}\\s*초|\\d{1,2}\\s*min(?:utes?|s)?\\b(?:\\s*\\d{1,2}\\s*s(?:ec(?:onds?)?)?\\b)?|\\d{1,3}\\s*s(?:ecs?|econds?)?\\b)";
+var POUR = /뜸|푸어|붓|부어|부으|붇|주수|투입|스월|교반|저어|젓|bloom|pour|swirl|stir|drawdown|종료|완료|finish|\d\s*차/i;
+var DRIPPERS = [[/하리오\s*스위치|hario\s*switch|v\s*-?60\s*(?:스위치|switch)/i,"하리오 스위치"],[/v\s*-?60|브이\s*60/i,V60],[/칼리타[^\n]{0,8}185|kalita[^\n]{0,8}185|wave\s*185/i,"칼리타 웨이브 185"],[/칼리타|kalita|웨이브\s*드리퍼/i,KALITA],[/오리가미|origami/i,"오리가미 드리퍼"],[/케멕스|chemex/i,"케멕스"],[/에어로\s*프레스|aeropress/i,"에어로프레스"],[/클레버|clever\s*dripper/i,"클레버"],[/고노|\bkono\b/i,"고노"],[/멜리타|melitta/i,"멜리타"],[/(?:오레아|\borea)\s*v\s*[123]/i,"오레아"],[/오레아|\borea\b/i,"오레아 V4"],[/에이프릴|april\s*brewer/i,"에이프릴 브루어"],[/\bb\s*-?75\b/i,"타임모어 B75"],[/프렌치\s*프레스|french\s*press/i,"프렌치프레스"],[/하리오|hario/i,V60]];
+function secOf(t){
+  var n = t.match(/\d+/g).map(Number);
+  if(/[:'′’분]|min/i.test(t)) return n[0]*60 + (n[1] || 0);
+  return n[0];
+}
+function timesIn(s){ return (s.match(new RegExp(T,"gi")) || []).map(secOf); }
+function gramsIn(s){ var out = [], re = new RegExp(G,"gi"), m; while((m = re.exec(s))) out.push({g:+m[1], plus:/\+\s*$/.test(s.slice(0,m.index))}); return out; }
+function round1(n){ return Math.round(n*10)/10; }
+
+/* 한 줄 → [시간, 내용]. 시간으로 시작하지 않으면 시간은 빈칸 */
+function stepOf(line){
+  var m = new RegExp("^(?:[\\[(<]\\s*)?((?:step\\s*)?\\d{1,2}\\s*(?:차|번째|회차)\\s*(?:푸어링?|추출|붓기)?|(?:[가-힣]{1,4}\\s*)?뜸\\s*들이기|뜸|bloom|(?:\\d+\\w*\\s*)?pour(?:\\s*\\d+)?)?\\s*[:\\-.(]?\\s*("+T+")(?:\\s*[~\\-–]\\s*("+T+"))?\\s*(?:쯤|경|부터|까지|에서|에(?![가-힣])|시점)?\\s*[\\])>]?\\s*[:\\-–=→|,.~]*\\s*(.*)$","i").exec(line);
+  if(!m) return ["", line];
+  var text = ((m[1] ? m[1].trim() + " " : "") + m[4]).trim();
+  return [fmtSec(secOf(m[2])) + (m[3] ? "~" + fmtSec(secOf(m[3])) : ""), text];
+}
+function parseRecipe(raw){
+  var text = String(raw || "").normalize("NFKC").replace(/\r\n?/g,"\n").replace(/〜|∼/g,"~").replace(/https?:\/\/\S+/g,"").replace(/#[^\s#]+/g,"");
+  var lines = [];
+  text.split("\n").forEach(function(l){
+    l.split(/\s*(?:→|->|\/|,|\|)\s*(?=\d{1,2}:[0-5]\d)/).forEach(function(x){
+      x = x.replace(/^[^0-9A-Za-z가-힣\[(<]+/,"").replace(/^(?:\d{1,2}[.)]|step\s*\d+\s*[:.)\-])\s+/i,"").trim();
+      if(x) lines.push(x);
+    });
+  });
+  /* 1:16 같은 비율이 시간으로 읽히지 않게 분리 */
+  var ratio = null, rm = /(?:비율|ratio)[^\d\n]{0,12}1\s*:\s*(\d{1,2}(?:\.\d+)?)/i.exec(text) || /1\s*:\s*(\d{1,2}(?:\.\d+)?)\s*(?:의\s*)?(?:비율|ratio)/i.exec(text);
+  if(rm) ratio = +rm[1];
+  lines = lines.map(function(l){ return l.replace(/((?:비율|ratio)[^\d\n]{0,12})1\s*:\s*\d{1,2}(?:\.\d+)?/gi,"$1").replace(/1\s*:\s*\d{1,2}(?:\.\d+)?(?=\s*(?:의\s*)?(?:비율|ratio))/gi,"").trim(); });
+
+  var PARAM = /^(?:총|전체|목표|최종|total|target|추출\s*시간|brew\s*time|시간|time|원두|커피|coffee|dose|물|water|얼음|ice|온도|temp|분쇄|grind|드리퍼|dripper|brewer|필터|filter|(?:권장\s*)?배전|로스팅|roast\s*level)/i;
+  var steps = [], plain = [];
+  lines.forEach(function(l){
+    var st = PARAM.test(l) ? ["",l] : stepOf(l), hasG = gramsIn(l).length > 0;
+    if(st[0] ? (hasG || POUR.test(l) || /(?:^|\s)물(?:을|\s|$)|water/i.test(st[1])) : (hasG && POUR.test(l) && !PARAM.test(l))) steps.push(st);
+    else plain.push(l);
+  });
+  /* 첫 줄이 "30초 뜸들이기"면 30초는 시작 시각이 아니라 길이 */
+  if(steps.length && /뜸|bloom/i.test(steps[0][1]) && toSec(steps[0][0]) > 0){
+    steps[0][1] += " (" + (steps[0][0].indexOf("~") > 0 ? steps[0][0] : toSec(steps[0][0]) + "초") + ")";
+    steps[0][0] = "0:00";
+  }
+
+  var body = plain.join("\n"), all = lines.join("\n");
+  function first(list, ok){
+    for(var i=0;i<list.length;i++){
+      var re = new RegExp(list[i][0],"gi"), m;
+      while((m = re.exec(list[i][1]))){ var v = +m[m.length-1]; if(ok(v, m[0])) return v; if(m.index === re.lastIndex) re.lastIndex++; }
+    }
+    return "";
+  }
+  var okDose = function(v,s){ return v >= 5 && v <= 100 && !/물|water|뜸|bloom|얼음|\bice\b|푸어|pour/i.test(s); };
+  var C = "(?:원두|커피|coffee|dose|beans?|도징)";
+  var dose = first([[C+"[^\\d\\n]{0,25}"+G, body],[G+"\\s*(?:의\\s*|of\\s*)?"+"(?:ground\\s*)?(?=원두|커피|coffee|beans)", body],[C+"[^\\d\\n]{0,25}"+G, all],[G+"(?=\\s*(?:의\\s*|of\\s*)?(?:원두|커피|coffee|beans))", all]], okDose);
+  var okWater = function(v,s){ return v >= 60 && v <= 2000 && (!dose || (v/dose >= 5 && v/dose <= 25)) && !/얼음|\bice\b/i.test(s); };
+  var pair = new RegExp(G+"\\s*(?::|/|→|to|-|,|\\s)\\s*"+G,"i").exec(all);
+  var water = first([["(?:총|전체|최종|total)[^\\d\\n]{0,15}"+G, all],["(?:물|추출수|water)[^\\d\\n]{0,14}"+G, body],[G+"(?=\\s*(?:의\\s*|of\\s*)?(?:hot\\s*)?(?:물|water))", body]], okWater);
+  if(pair && +pair[2]/+pair[1] >= 8 && +pair[2]/+pair[1] <= 22){ if(!dose) dose = +pair[1]; if(!water) water = +pair[2]; }
+  var ice = first([["(?:얼음|\\bice\\b)[^\\d\\n]{0,12}"+G, all],[G+"(?=\\s*(?:의\\s*|of\\s*)?(?:얼음|ice\\b))", all]], function(v){ return v > 0 && v < 1000; });
+  if(!water){
+    var am = steps.filter(function(s){ return !/얼음|\bice\b/i.test(s[1]); }).map(function(s){ var g = gramsIn(s[1]); return g.filter(function(x){ return !x.plus; })[0] || g[0]; }).filter(Boolean);
+    if(am.length){
+      var v = am.map(function(x){ return x.g; }), last = v[v.length-1], sum = v.reduce(function(a,b){ return a+b; },0);
+      var rising = v.every(function(x,i){ return !i || x > v[i-1]; }) && !am.every(function(x){ return x.plus; });
+      var fit = function(x){ var r = dose ? x/dose : 15; return r >= 9 && r <= 20; };
+      water = rising && fit(last) ? last : (fit(sum) ? sum : Math.max.apply(null, v));
+    }
+  }
+  if(ratio && dose && !water) water = round1(dose*ratio);
+  if(ratio && water && !dose) dose = round1(water/ratio);
+
+  var temp = "", m, re = /(\d{2,3}(?:\.\d+)?)\s*(?:°?\s*C?\s*[~\-–]\s*(\d{2,3}(?:\.\d+)?))?\s*(?:°\s*C|도(?![가-힣]*\s*[:=])|°(?!\s*F)|C\b|degrees?\s*C)/gi;
+  while((m = re.exec(all))){ var a = +m[1], b = m[2] ? +m[2] : a; if(a >= 60 && b <= 100 && b >= a){ temp = round1((a+b)/2); break; } }
+  if(temp === "" && (m = /(?:온도|temp(?:erature)?)[^\d\n]{0,10}(\d{2,3})(?!\s*°?\s*F)/i.exec(all)) && +m[1] >= 60 && +m[1] <= 100) temp = +m[1];
+  if(temp === "" && (m = /(\d{3})\s*°?\s*F\b/.exec(all)) && +m[1] >= 140 && +m[1] <= 212) temp = Math.round((+m[1]-32)*5/9);
+
+  var grind = "";
+  if((m = /(?:분쇄도|분쇄\s*굵기|분쇄\s*크기|굵기|분쇄(?=\s*[:=])|grind(?:\s*(?:size|setting))?(?=\s*[:=\-])|grind\s*(?:size|setting))(?:는|은)?\s*[:=\-]?\s*([^\n,|]+)/i.exec(all))) grind = m[1];
+  else if((m = /(?:[가-힣A-Za-z0-9]+\s*)?\d+(?:\.\d+)?\s*(?:클릭|clicks?)/i.exec(all))) grind = m[0];
+  else if((m = /(?:아주|매우|약간|조금)?\s*(?:굵은|굵게|중굵은|중간|중세|중간보다\s*[가-힣]+|고운|곱게|가는|가늘게)\s*분쇄/.exec(all))) grind = m[0];
+  else if((m = /\b(?:extra[\s-]*|medium[\s-]*)?(?:coarse|medium|fine)(?:\s*grind)?\b/i.exec(all))) grind = m[0];
+  grind = grind.replace(/\s*(?:\/|\.(?!\d)|물\s*온도|온도|원두|추출\s*시간).*$/,"").replace(/\s*(?:정도)?(?:로|입니다|이에요)?\s*$/,"").trim().slice(0,40);
+
+  var time = "", pick = function(l){ var t = timesIn(l); if(!t.length) return ""; return /[~–\-]/.test(l) && t.length > 1 ? fmtSec((t[0]+t[1])/2) : fmtSec(t[0]); };
+  [/(?:총|전체|목표|최종|total|target)[^\n]*(?:시간|time|brew|추출)|추출\s*시간|brew\s*time/i, /(?:^|\s)(?:시간|time)\s*[:=]/i].forEach(function(q){
+    plain.forEach(function(l){
+      if(time) return;
+      var at = l.search(q);
+      if(at >= 0 && !/뜸|bloom/i.test(l)) time = pick(l.slice(at).split(/[,|]|\s\/\s/)[0]);
+    });
+  });
+  if(!time){
+    var mx = 0, end = "";
+    steps.forEach(function(s){ if(s[0]){ mx = Math.max(mx, Math.max.apply(null, timesIn(s[0]))); if(/종료|완료|끝|finish|\bend\b|\bdone\b/i.test(s[1])) end = pick(s[0]); } });
+    if(!end) lines.forEach(function(l){ if(!end && /종료|마무리|추출\s*(?:끝|완료)|finish/i.test(l)) end = pick(l); });
+    time = end || (mx ? fmtSec(mx) : "");
+  }
+
+  var dripper = "";
+  DRIPPERS.some(function(d){ if(d[0].test(all)){ dripper = d[1]; return true; } });
+  if(!dripper && (m = /(?:드리퍼|dripper|brewer)\s*[:=]\s*([^\n,|]+)/i.exec(all))) dripper = m[1].trim();
+
+  var flat = all.replace(/\s/g,"").replace(/배전(?:도)?([~\-–])(?=[약중강])/g,"$1").replace(/[\-–]/g,"~");
+  var roast = ROAST_REFS.slice().sort(function(a,b){ return b.length - a.length; }).find(function(x){ return flat.indexOf(x) >= 0; }) || "";
+  if(!roast) [[/medium[\s-]*light/i,"중약배전"],[/medium[\s-]*dark/i,"중강배전"],[/light[\s-]*roast|라이트\s*로스/i,"약배전"],[/medium[\s-]*roast|미디엄\s*로스/i,"중배전"],[/dark[\s-]*roast|다크\s*로스/i,"강배전"]].some(function(x){ if(x[0].test(all)){ roast = x[1]; return true; } });
+
+  var name = "";
+  if((m = /(?:^|\n)(?:레시피\s*(?:명|이름)?|제목|recipe(?:\s*name)?|title)\s*[:=]\s*([^\n]{2,})/i.exec(all))) name = m[1];
+  if(!name){
+    var cand = plain.slice(0,10).filter(function(l){
+      return l.length >= 3 && !PARAM.test(l) && !gramsIn(l).length && !stepOf(l)[0] && !/^(?:안녕|구독|hello|hi\b)|(?:니다|세요|어요|해요|에요)[.!~]*$/i.test(l) && !/^[\[(<]?\s*(?:레시피|recipe|재료|준비물|추출\s*방법|푸어\s*가이드|순서|방법)\s*[\])>:]*$/i.test(l);
+    });
+    name = cand.filter(function(l){ return /레시피|메소드|메서드|방법|추출법|드립|브루|recipe|method|brew|v60|칼리타|kalita/i.test(l); })[0] || cand[0] || "";
+  }
+  name = name.replace(/^[\[(<]\s*(.*?)\s*[\])>]$/,"$1").trim().slice(0,60);
+
+  var guide = steps.length ? steps.map(function(s){ return (s[0] + " " + s[1]).trim(); })
+    : (plain.filter(function(l){ return POUR.test(l); }).length ? plain.filter(function(l){ return POUR.test(l); }) : plain.filter(function(l){ return l !== name; })).slice(0,15);
+  return {name:name, dripper:dripper, dose:dose, water:water, temp:temp, grind:grind, time:time, ice:ice, roast:roast, steps:guide.join("\n")};
+}
+
+var R_FIELDS = {name:"rName", dripper:"rDripper", dose:"rDose", water:"rWater", temp:"rTemp", time:"rTime", grind:"rGrind", ice:"rIce", roast:"rRoast", steps:"rSteps"};
+$("rRoast").innerHTML = '<option value="">선택 안 함</option>' + ROAST_REFS.map(function(x){ return "<option>" + x + "</option>"; }).join("");
+var recipeId = null, recipeDirty = false;
+function setRecipeMode(id){
+  recipeId = id; recipeDirty = false;
+  $("rTitle").textContent = id ? "레시피 수정" : "텍스트로 레시피 추가";
+  $("rInput").hidden = !!id; $("rFound").hidden = !!id; $("rCancel").hidden = !id;
+  $("rFound").textContent = "";
+  $("rSave").textContent = id ? "수정 저장" : "레시피 저장";
+}
+function leaveRecipe(){
+  if($("recipeBox").hidden || !recipeDirty) return Promise.resolve(true);
+  return ask("작성 중인 레시피가 있어요", "저장하지 않은 내용이 사라집니다.", [{label:"버리고 계속", value:true, cls:"primary"}]).then(Boolean);
+}
+function stepLine(s){ return (s[0] + " " + s[1]).replace(/\s*\n\s*/g," ").trim(); }
+function editRecipe(id){
+  leaveRecipe().then(function(ok){
+    var p = recipes.find(function(x){ return x.id === id; });
+    if(!ok || !p) return;
+    resetRecipeBox();
+    setRecipeMode(id);
+    Object.keys(R_FIELDS).forEach(function(k){ $(R_FIELDS[k]).value = k === "steps" ? p.steps.map(stepLine).join("\n") : p[k]; });
+    $("rPreview").hidden = false;
+    toggleRecipeBox(true);
+    window.scrollTo(0,0);
+  });
+}
+$("recipeBox").addEventListener("input", function(){ recipeDirty = true; });
+$("rCancel").addEventListener("click", function(){ leaveRecipe().then(function(ok){ if(ok) resetRecipeBox(); }); });
+function toggleRecipeBox(open){
+  $("recipeBox").hidden = !open;
+  $("addRecipe").setAttribute("aria-expanded", String(open));
+  if(open) $(recipeId ? "rName" : "rText").focus({preventScroll:!!recipeId});
+}
+function resetRecipeBox(){
+  setRecipeMode(null);
+  $("rText").value = ""; $("rPreview").hidden = true;
+  Object.keys(R_FIELDS).forEach(function(k){ $(R_FIELDS[k]).value = ""; });
+  toggleRecipeBox(false);
+}
+$("addRecipe").addEventListener("click", function(){
+  if(recipeId){ leaveRecipe().then(function(ok){ if(ok){ resetRecipeBox(); toggleRecipeBox(true); } }); return; }
+  toggleRecipeBox($("recipeBox").hidden);
+});
+$("rClose").addEventListener("click", function(){ toggleRecipeBox(false); });
+$("rParse").addEventListener("click", function(){
+  if(!$("rText").value.trim()){ toast("레시피 텍스트를 붙여넣어 주세요.", "error"); $("rText").focus(); return; }
+  var r;
+  try{ r = parseRecipe($("rText").value); }
+  catch(e){ r = {name:"", dripper:"", dose:"", water:"", temp:"", time:"", grind:"", ice:"", roast:"", steps:$("rText").value}; }
+  Object.keys(R_FIELDS).forEach(function(k){ $(R_FIELDS[k]).value = r[k]; });
+  var labels = {name:"레시피명", dripper:"드리퍼", dose:"원두량", water:"물 양", temp:"온도", time:"목표 시간", grind:"분쇄도", steps:"푸어 가이드"};
+  var miss = Object.keys(labels).filter(function(k){ return r[k] === ""; }).map(function(k){ return labels[k]; });
+  $("rFound").textContent = miss.length ? "찾지 못한 항목: " + miss.join(", ") + ". 직접 채우거나 비워 둬도 됩니다." : "모든 항목을 찾았습니다. 확인 후 저장해 주세요.";
+  $("rPreview").hidden = false;
+  $("rFound").scrollIntoView({block:"center"});
+});
+$("rTime").addEventListener("blur", function(){ this.value = normTime(this.value); });
+$("rSave").addEventListener("click", function(){
+  var name = $("rName").value.trim();
+  if(!name){ toast("레시피명을 입력해 주세요.", "error"); $("rName").focus(); return; }
+  var ice = num($("rIce").value) || "";
+  var old = recipeId ? recipes.find(function(x){ return x.id === recipeId; }) : null;
+  var steps = $("rSteps").value.split("\n").map(function(l){ return l.trim(); }).filter(Boolean).map(function(l){
+    /* 손대지 않은 줄은 원래 단계를 그대로 유지 */
+    return (old && old.steps.find(function(s){ return stepLine(s) === l; })) || stepOf(l);
+  });
+  var p = {id:old ? old.id : uid(), name:name, source:"직접 추가", dripper:$("rDripper").value.trim(), grind:$("rGrind").value.trim(), roast:$("rRoast").value, temp:num($("rTemp").value), dose:num($("rDose").value),
+    water:num($("rWater").value), time:normTime($("rTime").value), mode:ice ? "ice" : "hot", ice:ice, steps:steps, tip:""};
+  var before = presetFilter;
+  if(!old || (presetFilter !== "내 레시피" && presetFilter !== dripperOf(p.dripper))) presetFilter = "전체";
+  if(!storeRecipes(old ? recipes.map(function(x){ return x.id === old.id ? p : x; }) : [p].concat(recipes))){ presetFilter = before; return; }
+  resetRecipeBox();
+  if(old){
+    var card = $$("[data-recipe]").find(function(c){ return c.dataset.recipe === old.id; });
+    if(card) card.scrollIntoView({block:"center"});
+  }else window.scrollTo(0,0);
+  toast(old ? "레시피가 수정되었습니다." : "레시피가 추가되었습니다.", "success");
+});
+/* 띄어쓰기·대소문자나 줄임말만 다른 드리퍼는 필터 하나로 합칩니다 */
+function dripperOf(v){
+  var key = function(x){ return x.replace(/\s/g,"").toLowerCase(); }, k = key(v);
+  var alias = {"오리가미":"오리가미 드리퍼", "에이프릴":"에이프릴 브루어"}[k];
+  return alias || DEFAULT_CHIPS.dripper.find(function(d){ return key(d) === k; }) || v.trim();
+}
+function renderPresets(){
+  var kinds = [];
+  PRESETS.concat(recipes).forEach(function(p){ var d = dripperOf(p.dripper); if(d && kinds.indexOf(d) < 0) kinds.push(d); });
+  var options = ["전체"].concat(recipes.length ? ["내 레시피"] : [], kinds);
+  if(options.indexOf(presetFilter) < 0) presetFilter = "전체";
+  $("filters").innerHTML = options.map(function(f){ return '<button type="button" class="filter" aria-pressed="'+(f===presetFilter)+'" data-filter="'+esc(f)+'">'+esc(f)+"</button>"; }).join("");
+  shown = recipes.concat(PRESETS);
+  $("presetList").innerHTML = shown.map(function(p,i){
+    if(presetFilter === "내 레시피" ? !p.id : presetFilter !== "전체" && dripperOf(p.dripper) !== presetFilter) return "";
+    var unit = function(v,u){ return v === "" ? "-" : v + u; };
+    var nums = [["원두",unit(p.dose,"g")],["물",unit(p.water,"g")],["온도",unit(p.temp,"°C")],["시간",p.time||"-"],["분쇄도",p.grind||"-"]];
+    var source = [p.source, p.dripper, p.mode === "ice" ? "아이스 (얼음 " + p.ice + "g)" : ""].filter(Boolean).join(" · ");
+    return '<article class="card preset"'+(p.id ? ' data-recipe="'+esc(p.id)+'"' : "")+'><div class="preset-head"><div><h3>'+esc(p.name)+(p.id ? '<span class="pill mine">내 레시피</span>' : "")+" "+roastBadge(p.roast)+'</h3><p class="source">'+esc(source)+"</p></div>" +
+      (p.id ? '<div class="card-btns"><button type="button" class="icon-btn" data-edit-recipe="'+esc(p.id)+'">수정</button><button type="button" class="icon-btn text-danger" data-del-recipe="'+esc(p.id)+'">삭제</button></div>' : "") + "</div>" +
+      '<div class="nums">'+nums.map(function(n){ return "<div><small>"+n[0]+"</small><b>"+esc(n[1])+"</b></div>"; }).join("")+"</div>" +
+      '<ol class="steps">'+p.steps.map(function(s){ return "<li><b>"+esc(s[0])+"</b><span>"+esc(s[1])+"</span></li>"; }).join("")+"</ol>" +
+      (p.tip ? '<p class="tip">'+esc(p.tip)+"</p>" : "") +
+      '<button type="button" class="btn accent" data-preset="'+i+'">이 레시피 복사해서 기록하기</button></article>';
+  }).join("");
+}
+$("filters").addEventListener("click", function(e){
+  var b = e.target.closest("[data-filter]"); if(!b) return;
+  presetFilter = b.dataset.filter; renderPresets();
+});
+$("presetList").addEventListener("click", function(e){
+  var del = e.target.closest("[data-del-recipe]");
+  if(del){ deleteRecipe(del.dataset.delRecipe); return; }
+  var ed = e.target.closest("[data-edit-recipe]");
+  if(ed){ editRecipe(ed.dataset.editRecipe); return; }
+  var b = e.target.closest("[data-preset]"); if(!b) return;
+  var p = shown[+b.dataset.preset]; if(!p) return;
+  /* 새 기록 작성 중에 고른 원두와 그라인더는 유지합니다 */
+  var bean = editingId ? "" : $("bean").value, grinder = editingId ? "" : $("grinder").value;
+  var keep = editingId ? {} : {blend:beanOpts.blend, roast:beanOpts.roast, process:beanOpts.process, roastDate:$("roastDate").value};
+  var otherInput = editingId ? dirty : (timer.running || $("memo").value.trim() || score || picked.length || laps.length || hasSense(senses));
+  var go = otherInput ? confirmDiscard() : Promise.resolve(true);
+  go.then(function(ok){
+    if(!ok) return;
+    fillForm({bean:bean, blend:keep.blend, roast:keep.roast, process:keep.process, roastDate:keep.roastDate, grinder:grinder, dripper:p.dripper, grind:p.grind, temp:p.temp, dose:p.dose, water:p.water, time:p.time, mode:p.mode || "hot", ice:p.ice},
+             {guide:{title:p.name, steps:p.steps, tip:p.tip}});
+    dirty = true;
+    showView("record");
+    toast("레시피를 불러왔습니다");
+  });
+});
+
+/* ───────── 바로가기 (트렌드, 채널, 영상) ───────── */
+function ytSearch(q){ return "https://www.youtube.com/results?search_query=" + encodeURIComponent(q) + "&sp=EgIQAg%253D%253D"; }
+var LINKS = {
+  sites:{key:"coffeeLog.sites.v1", label:"웹사이트", defaults:[
+    {name:"언스페셜티", url:"https://unspecialty.com/", memo:"오늘은 어떤 원두를 내려볼까? 국내 로스터리 원두 큐레이션과 추출 정보를 한곳에서", cat:"COMMUNITY", region:"국내"},
+    {name:"블랙워터이슈", url:"https://bwissue.com/", memo:"국내 스페셜티 커피 매거진. 대회 소식과 장비, 트렌드 뉴스", cat:"MAGAZINE", region:"국내"},
+    {name:"커피앤티", url:"https://www.coffeeandtea-magazine.com/", memo:"2002년부터 이어온 월간지. 카페 트렌드와 시그니처 메뉴 레시피", cat:"MAGAZINE", region:"국내"},
+    {name:"Perfect Daily Grind", url:"https://perfectdailygrind.com/", memo:"산지의 수확부터 오늘의 한 잔까지, 스페셜티 커피의 흐름을 깊이 있게", cat:"INDUSTRY", region:"해외"},
+    {name:"Barista Hustle", url:"https://www.baristahustle.com/", memo:"왜 이런 맛이 났을까? 맷 퍼거가 풀어주는 추출 이론과 실전", cat:"EXTRACTION", region:"해외"},
+    {name:"Sprudge", url:"https://sprudge.com/", memo:"지금 세계의 카페에서 벌어지는 일. 커피 문화와 대회 소식", cat:"CULTURE", region:"해외"},
+    {name:"Coffee Ad Astra", url:"https://coffeeadastra.com/", memo:"천체물리학자가 커피를 내리면? 데이터로 파고드는 푸어오버", cat:"SCIENCE", region:"해외"}]},
+  channels:{key:"coffeeLog.channels.v1", label:"채널", defaults:[
+    {name:"James Hoffmann", url:"https://www.youtube.com/@jameshoffmann", memo:"2007 WBC 우승자. 추출 기법과 장비 리뷰"},
+    {name:"Lance Hedrick", url:"https://www.youtube.com/@LanceHedrick", memo:"푸어오버와 에스프레소 심화 기법, 그라인더 비교"},
+    {name:"Tetsu Kasuya", url:ytSearch("Tetsu Kasuya 粕谷哲"), memo:"2016 WBrC 우승자. 4:6 메소드 창안자 (채널 검색)"},
+    {name:"안스타", url:ytSearch("안스타"), memo:"커피 추출 교육, 장비와 원두 리뷰 (채널 검색)"},
+    {name:"남자커피", url:ytSearch("남자커피"), memo:"홈카페, 커피와 장비 리뷰 (채널 검색)"}]},
+  videos:{key:"coffeeLog.videos.v1", label:"영상", defaults:[]}
+};
+function safeUrl(v){
+  var s = String(v || "").trim();
+  if(!s || /\s/.test(s)) return "";
+  if(!/^[a-z][a-z\d+.\-]*:/i.test(s) || /^[^\/:]+\.[^\/:]+:\d/.test(s)) s = "https://" + s.replace(/^\/+/,"");
+  try{ var u = new URL(s); return /^https?:$/.test(u.protocol) && u.hostname.indexOf(".") > 0 ? u.href : ""; }catch(e){ return ""; }
+}
+function loadLinks(k){
+  try{
+    return (JSON.parse(localStorage.getItem(LINKS[k].key)) || []).map(function(x){ return {id:String(x.id), name:String(x.name || ""), url:safeUrl(x.url), memo:String(x.memo || ""), cat:String(x.cat || ""), region:String(x.region || "")}; }).filter(function(x){ return x.url; });
+  }catch(e){ return []; }
+}
+function storeLinks(k, next){
+  try{ localStorage.setItem(LINKS[k].key, JSON.stringify(next)); }
+  catch(e){ toast("저장 공간에 쓸 수 없습니다.", "error"); return false; }
+  LINKS[k].items = next; renderLinks(k); cloudTouch();
+  return true;
+}
+function toggleAdd(k, open){
+  document.querySelector('[data-add="'+k+'"]').hidden = !open;
+  document.querySelector('[data-toggle="'+k+'"]').setAttribute("aria-expanded", String(open));
+  if(open) $(k+"Name").focus();
+}
+function renderLinks(k){
+  var list = LINKS[k].defaults.concat(LINKS[k].items);
+  document.querySelector('[data-links="'+k+'"]').innerHTML = list.map(function(x){
+    if(k === "sites") return '<article class="mag-card"><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><span class="mag-top"><span class="mag-tag">'+(x.region ? '<span class="region">'+esc(x.region)+"</span>" : "")+esc(x.cat || "MY PICK")+'</span><span class="mag-arrow" aria-hidden="true">↗\uFE0E</span></span><h3>'+esc(x.name)+"</h3>"+(x.memo ? "<p>"+esc(x.memo)+"</p>" : "")+'<span class="mag-url">'+esc(new URL(x.url).hostname.replace(/^www\./,""))+"</span></a>" +
+      (x.id ? '<button type="button" class="icon-btn" data-del="'+esc(x.id)+'" aria-label="'+esc(x.name)+' 삭제">삭제</button>' : "") + "</article>";
+    return '<div class="link"><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer"><span class="link-mark" aria-hidden="true">'+(k === "videos" ? "▶\uFE0E" : esc((Array.from(x.name)[0] || "?").toUpperCase()))+'</span><span class="link-text"><b>'+esc(x.name)+"</b>"+(x.memo ? "<small>"+esc(x.memo)+"</small>" : "")+'</span><span class="link-go" aria-hidden="true">↗\uFE0E</span></a>' +
+      (x.id ? '<button type="button" class="icon-btn" data-del="'+esc(x.id)+'" aria-label="'+esc(x.name)+' 삭제">삭제</button>' : "") + "</div>";
+  }).join("") || '<div class="empty">나중에 보고 싶은 영상을 ‘+ 영상 추가’로 모아 보세요.</div>';
+}
+Object.keys(LINKS).forEach(function(k){
+  LINKS[k].items = loadLinks(k);
+  var box = document.querySelector('[data-add="'+k+'"]'), name = $(k+"Name"), url = $(k+"Url"), memo = $(k+"Memo");
+  function add(){
+    if(!name.value.trim()){ toast(LINKS[k].label + (k === "videos" ? " 제목을" : " 이름을") + " 입력해 주세요.", "error"); name.focus(); return; }
+    var u = safeUrl(url.value);
+    if(!u){ toast("URL을 확인해 주세요. 예: https://www.youtube.com", "error"); url.focus(); return; }
+    var item = {id:uid(), name:name.value.trim(), url:u, memo:memo.value.trim(), cat:k === "sites" ? $("sitesCat").value : "", region:k === "sites" ? $("sitesRegion").value : ""};
+    if(!storeLinks(k, k === "videos" ? [item].concat(LINKS[k].items) : LINKS[k].items.concat([item]))) return;
+    name.value = url.value = memo.value = "";
+    if(k === "sites") $("sitesCat").selectedIndex = $("sitesRegion").selectedIndex = 0;
+    toggleAdd(k, false);
+    toast("추가했습니다.", "success");
+  }
+  box.querySelector("[data-add-btn]").addEventListener("click", add);
+  var tog = document.querySelector('[data-toggle="'+k+'"]');
+  tog.addEventListener("click", function(){ toggleAdd(k, box.hidden); });
+  box.querySelector("[data-close]").addEventListener("click", function(){ toggleAdd(k, false); tog.focus(); });
+  box.addEventListener("keydown", function(e){
+    if(e.key === "Enter" && e.target.tagName === "INPUT" && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); add(); }
+  });
+  document.querySelector('[data-links="'+k+'"]').addEventListener("click", function(e){
+    var b = e.target.closest("[data-del]"); if(!b) return;
+    var x = LINKS[k].items.find(function(i){ return i.id === b.dataset.del; }); if(!x) return;
+    ask("이 " + LINKS[k].label + " 바로가기를 삭제할까요?", x.name, [{label:"삭제", value:true, cls:"danger"}]).then(function(ok){
+      if(ok && storeLinks(k, LINKS[k].items.filter(function(i){ return i.id !== x.id; }))) toast("삭제했습니다");
+    });
+  });
+});
+
+/* ───────── CSV ───────── */
+var COLUMNS = [["id","ID"],["date","날짜"],["bean","원두"],["blend","싱글/블렌드"],["roast","배전도"],["process","가공방식"],["roastDate","로스팅 날짜"],["age","로스팅 경과일"],["grinder","그라인더"],["grind","분쇄도"],["dripper","드리퍼"],["temp","온도"],["dose","원두량"],["water","물 양"],["mode","핫/아이스"],["ice","얼음량"],["time","추출 시간"],["laps","랩 기록"],["rating","별점"],["flavors","테이스팅 노트"],["memo","감상평"]];
+COLUMNS.splice.apply(COLUMNS, [COLUMNS.length - 1, 0].concat(SENSES.map(function(x){ return [x[0], x[1] + " 점수"]; })));
+COLUMNS.push(["kind","구분"]);
+var FREE_TEXT = ["bean","process","grinder","grind","dripper","memo","flavors"];
+function csvCell(v){
+  var s = String(v == null ? "" : v);
+  return /[",\r\n\t;]/.test(s) || /^\s|\s$/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+}
+function toCSV(list, beanList){
+  var lines = [COLUMNS.map(function(c){ return csvCell(c[1]); }).join(",")];
+  list.concat(beanList).forEach(function(r, n){
+    var isBean = n >= list.length;
+    lines.push(COLUMNS.map(function(c){
+      var k = c[0], v = r[k];
+      if(k === "kind") v = isBean ? "원두" : "추출";
+      if(k === "mode" && !isBean) v = v === "ice" ? "아이스" : "핫";
+      if(k === "laps" && !isBean) v = v.map(lapText).join(", ");
+      if(k === "flavors" && !isBean) v = v.join(", ");
+      if(k === "age") v = ageText(r.roastDate, isBean ? todayStr() : r.date);
+      if(k === "rating") v = v || "";
+      /* 엑셀이 =, +, -, @ 로 시작하는 글을 수식으로 해석하지 않도록 보호 */
+      if(FREE_TEXT.indexOf(k) >= 0 && /^'*[=+\-@]/.test(v)) v = "'" + v;
+      return csvCell(v);
+    }).join(","));
+  });
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
+function fullCSV(){ return toCSV(records.slice().sort(byNewest), sortedBeans()); }
+function countText(r, b){ return "추출 기록 " + r + "건, 등록 원두 " + b + "건"; }
+function detectDelimiter(text){
+  var counts = {",":0, ";":0, "\t":0}, q = false;
+  for(var i=0;i<text.length;i++){
+    var c = text[i];
+    if(c === '"') q = !q;
+    else if(!q && (c === "\n" || c === "\r")) break;
+    else if(!q && counts.hasOwnProperty(c)) counts[c]++;
+  }
+  return Object.keys(counts).sort(function(a,b){ return counts[b] - counts[a]; })[0];
+}
+function parseCSV(text){
+  text = text.replace(/^\uFEFF/,"");
+  var d = detectDelimiter(text), rows = [], row = [], cell = "", q = false;
+  for(var i=0;i<text.length;i++){
+    var c = text[i];
+    if(q){
+      if(c === '"'){ if(text[i+1] === '"'){ cell += '"'; i++; } else q = false; }
+      else cell += c;
+    }else if(c === '"' && cell === "") q = true;
+    else if(c === d){ row.push(cell); cell = ""; }
+    else if(c === "\r" || c === "\n"){
+      if(c === "\r" && text[i+1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    }else cell += c;
+  }
+  if(q) throw new Error("따옴표가 닫히지 않은 칸이 있습니다.");
+  if(cell !== "" || row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(v){ return v.trim() !== ""; }); });
+}
+function norm(h){ return h.replace(/\([^)]*\)/g,"").replace(/\s/g,"").toLowerCase(); }
+function rowsToRecords(rows){
+  if(!rows.length) throw new Error("파일이 비어 있습니다.");
+  var head = rows[0].map(norm), index = {}, found = 0;
+  COLUMNS.forEach(function(c){
+    var i = head.indexOf(norm(c[1]));
+    if(i < 0) i = head.indexOf(c[0]);
+    if(i >= 0){ index[c[0]] = i; found++; }
+  });
+  if(found < 3 || index.bean === undefined) throw new Error("커피 기록 CSV 형식이 아닙니다. 첫 줄의 열 이름을 확인해 주세요.");
+  var seen = new Set(), badDates = 0, list = [], beanList = [], beanIds = new Set(), specs = new Set();
+  rows.slice(1).forEach(function(row){
+    var o = {};
+    Object.keys(index).forEach(function(k){ o[k] = (row[index[k]] || "").trim(); });
+    FREE_TEXT.forEach(function(k){ if(o[k]) o[k] = o[k].replace(/^'(?='*[=+\-@])/,""); });
+    if(/^(?:원두|bean)$/i.test(o.kind || "")){
+      if(!o.bean) return;
+      if(o.date && !normDate(o.date)) badDates++;
+      if(!o.id || beanIds.has(o.id)) o.id = uid();
+      var nb = cleanBean(o), spec = beanSpec(nb), had = beans.find(function(b){ return b.id === nb.id; });
+      if(specs.has(spec)) return;
+      if(had && had.date === nb.date) nb.rev = had.rev;
+      specs.add(spec); beanIds.add(nb.id); beanList.push(nb);
+      return;
+    }
+    o.mode = /아이스|ice/i.test(o.mode || "") ? "ice" : "hot";
+    o.laps = String(o.laps || "").split(/[\/|,;\n]/).map(lapOf).filter(function(l){ return l.t; });
+    o.flavors = Array.from(new Set(String(o.flavors || "").split(/[,\/|;\n]/).map(function(s){ return s.trim(); }).filter(Boolean)));
+    if(o.date && !normDate(o.date)) badDates++;
+    if(!o.id || seen.has(o.id)) o.id = uid();
+    seen.add(o.id);
+    /* 새 항목의 열이 없는 예전 CSV는 같은 기록의 현재 값을 유지 */
+    var cur = records.find(function(r){ return r.id === o.id; });
+    if(cur) ["process","laps"].concat(SENSES.map(function(x){ return x[0]; })).forEach(function(k){ if(index[k] === undefined) o[k] = cur[k]; });
+    list.push(clean(o));
+  });
+  return {list:list, beans:beanList, hasKind:index.kind !== undefined, badDates:badDates};
+}
+function decode(buffer){
+  var b = new Uint8Array(buffer);
+  if(b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder("utf-16le").decode(b);
+  if(b[0] === 0x50 && b[1] === 0x4B) throw new Error("엑셀 통합 문서(.xlsx)입니다. 'CSV UTF-8' 형식으로 저장해 주세요.");
+  try{ return new TextDecoder("utf-8", {fatal:true}).decode(b); }
+  catch(e){ return new TextDecoder("euc-kr").decode(b); } /* 한글 엑셀의 일반 CSV (CP949) */
+}
+function closeDataMenu(){ $("dataMenu").hidden = true; $("dataBtn").setAttribute("aria-expanded","false"); }
+function hasBackup(){ try{ return localStorage.getItem(BACKUP) !== null; }catch(e){ return false; } }
+$("dataBtn").addEventListener("click", function(){
+  var open = $("dataMenu").hidden;
+  $("dataMenu").hidden = !open;
+  this.setAttribute("aria-expanded", String(open));
+  $("undoBtn").hidden = !hasBackup();
+  $("syncBtn").hidden = !canSync;
+  $("syncBtn").textContent = bk.handle ? "자동 백업 파일 변경" : "자동 백업 CSV 파일 연결";
+  $("unsyncBtn").hidden = !bk.handle;
+});
+document.addEventListener("click", function(e){ if(!e.target.closest(".data-wrap")) closeDataMenu(); });
+$("exportBtn").addEventListener("click", function(){
+  closeDataMenu();
+  if(!records.length && !beans.length){ toast("내보낼 기록이 없습니다", "error"); return; }
+  var csv = fullCSV(), name = "coffee-log-" + todayStr() + ".csv";
+  if(nativeApp){ shareNative(csv, name); return; }
+  /* 휴대폰·태블릿은 공유 시트, PC는 바로 다운로드 */
+  try{
+    var f = new File([csv], name, {type:"text/csv"});
+    if(window.matchMedia("(pointer: coarse)").matches && navigator.share && navigator.canShare && navigator.canShare({files:[f]})){
+      navigator.share({files:[f]}).catch(function(e){ if(!e || e.name !== "AbortError") downloadCSV(csv, name); });
+      return;
+    }
+  }catch(e){}
+  downloadCSV(csv, name);
+});
+/* 설치형 앱(Capacitor)은 파일 다운로드가 없어 임시 파일을 만들어 안드로이드 공유 창으로 보냅니다 */
+function shareNative(csv, name){
+  var p = window.Capacitor.Plugins;
+  Promise.resolve().then(function(){ return p.Filesystem.writeFile({path:name, data:csv, directory:"CACHE", encoding:"utf8"}); })
+    .then(function(f){ return p.Share.share({files:[f.uri], dialogTitle:"CSV 내보내기"}); })
+    .catch(function(e){ if(!/cancel/i.test((e && e.message) || "")) toast("CSV를 내보내지 못했습니다.", "error"); });
+}
+function downloadCSV(csv, name){
+  var url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+  var a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 2000);
+}
+$("importBtn").addEventListener("click", function(){ closeDataMenu(); $("file").value = ""; $("file").click(); });
+
+/* 추출 기록과 등록 원두를 함께 바꿉니다. 하나라도 저장하지 못하면 둘 다 원래대로 */
+function replaceAll(nextRecords, nextBeans){
+  var r = records, b = beans;
+  try{ localStorage.setItem(BEANS, JSON.stringify(nextBeans)); }
+  catch(e){ toast("저장 공간에 쓸 수 없습니다. 브라우저 설정과 저장 공간을 확인해 주세요.", "error"); return false; }
+  records = nextRecords; beans = nextBeans;
+  if(!persist()){
+    records = r; beans = b;
+    try{ localStorage.setItem(BEANS, JSON.stringify(b)); }catch(e){}
+    return false;
+  }
+  openIds.clear();
+  if(editingId) fillForm({});
+  if(beanEditId) fillBeanForm({});
+  renderRecent(); renderHistory(); renderBeans();
+  return true;
+}
+function commitImport(nextRecords, nextBeans, message){
+  try{ localStorage.setItem(BACKUP, JSON.stringify({records:records, beans:beans})); }
+  catch(e){ try{ localStorage.removeItem(BACKUP); }catch(_){} }
+  if(replaceAll(nextRecords, nextBeans)) toast(message);
+}
+$("file").addEventListener("change", function(){
+  var file = this.files[0]; if(!file) return;
+  this.value = "";
+  var reader = new FileReader();
+  reader.onerror = function(){ toast("파일을 읽지 못했습니다", "error"); };
+  reader.onload = function(){
+    var result;
+    try{ result = rowsToRecords(parseCSV(decode(reader.result))); }
+    catch(e){ ask("불러올 수 없습니다", e.message, []); return; }
+    var list = result.list;
+    var text = "파일: " + countText(list.length, result.beans.length) + "\n현재: " + countText(records.length, beans.length) + "\n덮어쓰기를 하면 파일에 없는 " + (result.hasKind ? "기록과 원두는" : "추출 기록은") + " 삭제됩니다." +
+      (result.hasKind ? "" : "\n예전 형식 파일이라 등록 원두는 그대로 유지됩니다.") +
+      (result.badDates ? "\n날짜를 알 수 없는 " + result.badDates + "건은 오늘 날짜로 들어갑니다." : "");
+    ask("CSV 불러오기", text, [
+      {label:"기존 데이터 덮어쓰기 (동기화)", value:"replace", cls:"primary"},
+      {label:"기존 데이터에 추가", value:"append"}
+    ]).then(function(choice){
+      if(choice === "replace") commitImport(list, result.hasKind ? result.beans : beans, result.hasKind ? countText(list.length, result.beans.length) + "으로 동기화했습니다" : "추출 기록 " + list.length + "건으로 동기화했습니다");
+      if(choice === "append"){
+        var byId = new Map(records.map(function(r){ return [r.id, JSON.stringify(r)]; }));
+        var added = [];
+        list.forEach(function(r){
+          if(byId.get(r.id) === JSON.stringify(r)) return;
+          if(byId.has(r.id)) r = Object.assign({}, r, {id:uid()});
+          added.push(r);
+        });
+        var specs = new Set(beans.map(beanSpec)), ids = new Set(beans.map(function(b){ return b.id; }));
+        var newBeans = result.beans.filter(function(b){ return !specs.has(beanSpec(b)); }).map(function(b){ if(!ids.has(b.id)) return b; var id = uid(); return Object.assign({}, b, {id:id, rev:id}); });
+        var skipped = list.length + result.beans.length - added.length - newBeans.length;
+        if(!added.length && !newBeans.length){ toast("새로 추가할 데이터가 없습니다"); return; }
+        commitImport(records.concat(added), beans.concat(newBeans), countText(added.length, newBeans.length) + " 추가" + (skipped ? " · 중복 " + skipped + "건 제외" : ""));
+      }
+    });
+  };
+  reader.readAsArrayBuffer(file);
+});
+$("undoBtn").addEventListener("click", function(){
+  closeDataMenu();
+  ask("마지막 불러오기를 되돌릴까요?", "불러오기 직전 상태로 돌아갑니다.\n그 이후에 추가하거나 수정한 내용은 사라집니다.", [{label:"되돌리기", value:true, cls:"primary"}]).then(function(ok){
+    if(!ok) return;
+    var r, b;
+    try{
+      /* 예전 스냅샷은 추출 기록 배열만 들어 있습니다 */
+      var snap = JSON.parse(localStorage.getItem(BACKUP)), legacy = Array.isArray(snap);
+      r = (legacy ? snap : snap.records).map(clean);
+      b = legacy ? beans : snap.beans.map(cleanBean);
+    }catch(e){ toast("되돌릴 데이터가 없습니다", "error"); return; }
+    if(!replaceAll(r, b)) return;
+    try{ localStorage.removeItem(BACKUP); }catch(e){}
+    toast("되돌렸습니다");
+  });
+});
+
+/* ───────── 자동 백업 (File System Access API) ───────── */
+var canSync = typeof window.showSaveFilePicker === "function" && typeof window.showOpenFilePicker === "function" && !!window.indexedDB;
+var bk = {handle:null, state:"", busy:null, again:false, declined:false};
+var CSV_TYPES = [{description:"CSV 파일", accept:{"text/csv":[".csv"]}}];
+function idb(rw, fn){
+  return new Promise(function(resolve, reject){
+    var q = indexedDB.open("coffeeLog", 1);
+    q.onupgradeneeded = function(){ q.result.createObjectStore("kv"); };
+    q.onerror = function(){ reject(q.error); };
+    q.onsuccess = function(){
+      var db = q.result, r;
+      try{
+        var tx = db.transaction("kv", rw ? "readwrite" : "readonly");
+        tx.oncomplete = function(){ db.close(); resolve(r && r.result); };
+        tx.onabort = tx.onerror = function(){ db.close(); reject(tx.error); };
+        r = fn(tx.objectStore("kv"));
+      }catch(e){ db.close(); reject(e); }
+    };
+  });
+}
+function renderSync(){
+  var el = $("sync"), n = bk.handle ? bk.handle.name : "";
+  el.hidden = !bk.handle;
+  el.className = "sync" + (bk.state === "paused" ? " warn" : bk.state === "error" ? " error" : "");
+  el.textContent = bk.state === "paused" ? "자동 백업 대기 중 (" + n + ") · 눌러서 다시 허용" : bk.state === "error" ? "자동 백업 실패 (" + n + ") · 눌러서 다시 시도" : "자동 백업 연결됨 (" + n + ")";
+}
+function permission(h, prompt){
+  var o = {mode:"readwrite"};
+  return h.queryPermission(o).then(function(p){ return p === "granted" || !prompt ? p : h.requestPermission(o); }).catch(function(){ return "prompt"; });
+}
+/* 연결된 파일에 전체 기록을 덮어씁니다. 쓰는 중에 또 바뀌면 끝난 뒤 한 번 더 씁니다 */
+function backupNow(prompt){
+  if(!bk.handle) return Promise.resolve(false);
+  if(bk.busy){ bk.again = true; return bk.busy; }
+  var h = bk.handle;
+  bk.busy = permission(h, prompt && !bk.declined).then(function(p){
+    if(p !== "granted"){ if(prompt) bk.declined = true; if(h === bk.handle) bk.state = "paused"; return false; }
+    return h.createWritable().then(function(w){
+      return w.write(fullCSV()).then(function(){ return w.close(); }).catch(function(e){ try{ w.abort().catch(function(){}); }catch(_){} throw e; });
+    }).then(function(){ if(h === bk.handle) bk.state = "ok"; return true; });
+  }).catch(function(e){
+    if(h === bk.handle) bk.state = "error";
+    toast(e && e.name === "NotFoundError" ? "백업 파일을 찾을 수 없습니다. 데이터 관리에서 다시 연결해 주세요." : "기록은 저장됐지만 CSV 자동 백업에 실패했습니다. 엑셀에서 파일을 열어 두었다면 닫아 주세요.", "error");
+    return false;
+  }).then(function(ok){
+    bk.busy = null; renderSync();
+    if(bk.again){ bk.again = false; return backupNow(false); }
+    return ok;
+  });
+  return bk.busy;
+}
+function attach(h){
+  bk.handle = h; bk.state = "ok"; bk.declined = false;
+  renderSync();
+  return idb(true, function(s){ return s.put(h, "csv"); }).catch(function(){ toast("이번에는 연결되지만, 브라우저를 다시 열면 파일을 다시 연결해야 합니다.", "error"); });
+}
+function pickError(e){ if(!e || e.name !== "AbortError") toast("이 환경에서는 파일을 연결할 수 없습니다. CSV 내보내기를 이용해 주세요.", "error"); }
+function connectNew(){
+  window.showSaveFilePicker({suggestedName:"coffee-log-backup.csv", types:CSV_TYPES}).then(function(h){
+    attach(h);
+    return backupNow(true).then(function(ok){ if(ok) toast("자동 백업 파일을 연결했습니다.", "success"); });
+  }).catch(pickError);
+}
+function connectExisting(){
+  window.showOpenFilePicker({types:CSV_TYPES, multiple:false}).then(function(hs){
+    var h = hs[0];
+    return h.getFile().then(function(f){ return f.arrayBuffer(); }).then(function(buf){
+      var got;
+      try{ got = buf.byteLength > 3 ? rowsToRecords(parseCSV(decode(buf))) : {list:[], beans:[]}; }
+      catch(e){ ask("연결할 수 없습니다", e.message, []); return; }
+      var ids = new Set(records.map(function(r){ return r.id; }));
+      var fresh = got.list.filter(function(r){ return !ids.has(r.id); });
+      var freshBeans = got.beans.filter(function(b){ return !beans.some(function(x){ return x.id === b.id || beanSpec(x) === beanSpec(b); }); });
+      var extra = fresh.length + freshBeans.length;
+      return ask("이 파일에 자동 백업할까요?", h.name + "\n" + (extra ? "파일에만 있는 데이터: " + countText(fresh.length, freshBeans.length) + "\n덮어쓰면 그 데이터는 사라집니다." : "파일 내용이 현재 데이터로 바뀝니다: " + countText(records.length, beans.length)),
+        extra ? [{label:"합친 뒤 연결", value:"merge", cls:"primary"},{label:"현재 기록으로 덮어쓰기", value:"over", cls:"danger"}] : [{label:"연결", value:"over", cls:"primary"}]
+      ).then(function(choice){
+        if(!choice) return;
+        return permission(h, true).then(function(p){
+          if(p !== "granted"){ toast("파일 쓰기 권한이 없어 연결하지 않았습니다.", "error"); return; }
+          attach(h);
+          if(choice === "merge"){ commitImport(records.concat(fresh), beans.concat(freshBeans), countText(fresh.length, freshBeans.length) + "을 합치고 연결했습니다"); return; }
+          return backupNow(true).then(function(ok){ if(ok) toast("자동 백업 파일을 연결했습니다.", "success"); });
+        });
+      });
+    });
+  }).catch(pickError);
+}
+$("syncBtn").addEventListener("click", function(){
+  closeDataMenu();
+  ask("자동 백업 CSV 파일 연결", "기록을 추가·수정·삭제할 때마다 선택한 파일 하나에 자동으로 덮어씁니다.", [{label:"새 파일 만들기", value:"new", cls:"primary"},{label:"기존 파일 선택", value:"old"}]).then(function(c){
+    if(c === "new") connectNew();
+    if(c === "old") connectExisting();
+  });
+});
+$("unsyncBtn").addEventListener("click", function(){
+  closeDataMenu();
+  bk.handle = null; bk.state = ""; renderSync();
+  idb(true, function(s){ return s.delete("csv"); }).catch(function(){});
+  toast("자동 백업 연결을 해제했습니다. 파일은 그대로 남아 있습니다.");
+});
+$("sync").addEventListener("click", function(){
+  bk.declined = false;
+  backupNow(true).then(function(ok){ if(ok) toast("CSV 파일에 백업했습니다.", "success"); });
+});
+/* 저장 데이터가 손상된 채 시작했다면 멀쩡한 백업 파일을 덮어쓰지 않도록 연결하지 않습니다 */
+function restoreBackup(){
+  if(!canSync) return;
+  if(damaged){ idb(true, function(s){ return s.delete("csv"); }).catch(function(){}); toast("저장된 기록을 읽지 못해 자동 백업을 멈췄습니다. 백업 CSV를 '기존 파일 선택'으로 다시 연결해 주세요.", "error"); return; }
+  idb(false, function(s){ return s.get("csv"); }).then(function(h){
+    if(!h || bk.handle) return;
+    return permission(h, false).then(function(p){ bk.handle = h; bk.state = p === "granted" ? "ok" : "paused"; renderSync(); });
+  }).catch(function(){});
+}
+
+/* ───────── 뒤로가기 ───────── */
+/* 열린 층(모달·사이드바·메뉴·다른 탭) 수만큼 히스토리를 쌓고, UI로 닫으면 그만큼 되감습니다 */
+(function(){
+  var layers = [
+    [function(){ return !$("modal").hidden; }, function(){ if(modalDone) modalDone(null); else $("modal").hidden = true; }],
+    [function(){ return document.body.classList.contains("drawer-open"); }, function(){ document.body.classList.remove("drawer-open"); }],
+    [function(){ return !$("dataMenu").hidden; }, closeDataMenu],
+    [function(){ return $("view-record").hidden; }, function(){ showView("record"); }]
+  ];
+  var depth = 0, rewinding = null, queued = false;
+  function opened(){ return layers.filter(function(l){ return l[0](); }); }
+  function here(){ return (history.state && history.state.depth) || 0; }
+  function sync(){
+    queued = false;
+    if(rewinding) return;
+    var want = opened().length;
+    try{
+      while(depth < want){ history.pushState({depth:depth + 1}, ""); depth++; }
+      if(depth > want){
+        rewinding = setTimeout(function(){ rewinding = null; depth = here(); }, 1000);
+        history.go(want - depth);
+      }
+    }catch(e){}
+  }
+  function later(){ if(!queued){ queued = true; setTimeout(sync, 0); } }
+  window.addEventListener("popstate", function(){
+    depth = here();
+    if(rewinding){ clearTimeout(rewinding); rewinding = null; }
+    else for(var open = opened(); open.length > depth; open = opened()) open[0][1]();
+    later();
+  });
+  try{ history.scrollRestoration = "manual"; depth = here(); }catch(e){}
+  var watch = new MutationObserver(later);
+  ["modal","dataMenu","view-record"].forEach(function(id){ watch.observe($(id), {attributes:true, attributeFilter:["hidden"]}); });
+  watch.observe(document.body, {attributes:true, attributeFilter:["class"]});
+  later();
+  /* 설치형 앱: 닫을 것이 있으면 닫고, 첫 화면이면 홈 화면으로 (타이머와 입력은 유지) */
+  if(nativeApp) try{
+    var app = window.Capacitor.Plugins.App;
+    app.addListener("backButton", function(){ if(here() > 0) history.back(); else app.minimizeApp(); });
+  }catch(e){}
+})();
+
+/* ───────── 서비스 워커 ───────── */
+function registerSW(){
+  if(nativeApp || !/^https?:$/.test(location.protocol)) return;
+  try{
+    if(!navigator.serviceWorker) return;
+    var told = false;
+    var notify = function(){
+      if(told || !navigator.serviceWorker.controller) return;
+      told = true; toast("새 버전이 준비되었습니다. 앱을 다시 열면 적용됩니다.");
+    };
+    navigator.serviceWorker.register("./sw.js").then(function(reg){
+      if(reg.waiting) notify();
+      var track = function(){
+        var w = reg.installing;
+        if(w) w.addEventListener("statechange", function(){ if(w.state === "installed") notify(); });
+      };
+      track();
+      reg.addEventListener("updatefound", track);
+    }).catch(function(){});
+  }catch(e){}
+}
+
+/* ───────── 계정 · 클라우드 동기화 (Firebase) ───────── */
+/* 로컬이 원본입니다. 클라우드는 users/{uid}/appData/syncState 한 문서에 키별 JSON 문자열로 보관하고,
+   마지막으로 합의한 상태(base)와 비교하는 3-way 병합으로 추가·수정·삭제를 합칩니다. */
+var firebaseConfig = {
+  apiKey: "AIzaSyASW7OcjExg4S2PNFHBJ0vzVAsi0ng11g8",
+  authDomain: "brewing-note.firebaseapp.com",
+  projectId: "brewing-note",
+  storageBucket: "brewing-note.firebasestorage.app",
+  messagingSenderId: "50842044365",
+  appId: "1:50842044365:web:8a90ce3aff907fcecae684",
+  measurementId: "G-E5X9K1VLMF"
+};
+var FB_URL = "https://www.gstatic.com/firebasejs/10.14.1/";
+var ACCOUNT = "coffeeLog.account.v1", SYNC = "coffeeLog.sync.v1", REDIRECT = "coffeeLog.authRedirect.v1", SIGNOUT = "coffeeLog.signOut.v1", CHIPS = "coffeeLog.chips.v1";
+/* [이름, 저장 키, 새 항목 위치(front/end) 또는 ""(값 통째로 병합)] */
+var SYNC_KEYS = [["records",KEY,"end"],["beans",BEANS,"end"],["recipes",RECIPES,"front"],["sites",LINKS.sites.key,"end"],["channels",LINKS.channels.key,"end"],["videos",LINKS.videos.key,"front"],["chips",CHIPS,""]];
+var cloud = {fb:null, auth:null, db:null, loading:null, user:null, unsub:null, timer:null, busy:null, again:false, state:"", avatar:"", logging:false};
+var dynImport = null;
+try{ dynImport = new Function("u", "return import(u)"); }catch(e){}
+
+function J(v){ return JSON.stringify(v); }
+function readJSON(k, d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
+function emptyState(){ var s = {}; SYNC_KEYS.forEach(function(x){ s[x[0]] = x[2] ? [] : null; }); return s; }
+/* 저장소를 그대로 읽습니다. 손상된 데이터면 동기화하지 않도록 예외를 냅니다 */
+function localState(){
+  if(damaged) throw new Error("damaged");
+  var s = {};
+  SYNC_KEYS.forEach(function(x){
+    var raw = localStorage.getItem(x[1]), v = raw ? JSON.parse(raw) : (x[2] ? [] : null);
+    if(x[2] && !Array.isArray(v)) throw new Error("damaged");
+    s[x[0]] = v;
+  });
+  return s;
+}
+function itemKey(x){ return x && typeof x === "object" && x.id != null ? "#" + x.id : "~" + J(x); }
+function mergeList(b, l, r, where){
+  var map = function(a){ var m = new Map(); (Array.isArray(a) ? a : []).forEach(function(x){ m.set(itemKey(x), x); }); return m; };
+  var B = map(b), L = map(l), R = map(r), out = [], fresh = [], seen = new Set();
+  function pick(k){
+    var bi = B.get(k), li = L.get(k), ri = R.get(k);
+    if(li !== undefined && ri !== undefined) return J(li) === J(ri) || J(bi) !== J(li) ? li : ri;
+    if(li !== undefined) return bi === undefined || J(bi) !== J(li) ? li : undefined; /* 다른 기기에서 삭제 */
+    if(ri !== undefined) return bi === undefined || J(bi) !== J(ri) ? ri : undefined; /* 이 기기에서 삭제 */
+  }
+  L.forEach(function(x, k){ seen.add(k); var v = pick(k); if(v !== undefined) out.push(v); });
+  R.forEach(function(x, k){ if(seen.has(k)) return; var v = pick(k); if(v !== undefined) fresh.push(v); });
+  return where === "front" ? fresh.concat(out) : out.concat(fresh);
+}
+/* 이름이 같은 원두는 가장 최근에 저장한 것 하나만 */
+function dedupeBeans(list){
+  var best = new Map(), k = function(b){ return beanKey(String(b.bean || "")); }, at = function(b){ return {date:String(b.date || ""), id:String(b.rev || b.id || "")}; };
+  list.forEach(function(b){ if(!b || !b.bean) return; var c = best.get(k(b)); if(!c || byNewest(at(b), at(c)) < 0) best.set(k(b), b); });
+  return list.filter(function(b){ return b && b.bean && best.get(k(b)) === b; });
+}
+function mergeState(b, l, r){
+  var out = {};
+  SYNC_KEYS.forEach(function(x){
+    var n = x[0];
+    out[n] = x[2] ? mergeList(b[n], l[n], r[n], x[2]) : (J(l[n]) === J(b[n]) ? r[n] : l[n]);
+    if(out[n] === undefined) out[n] = null;
+  });
+  out.beans = dedupeBeans(out.beans);
+  return out;
+}
+function encodeState(s){
+  var data = {}, bytes = 0;
+  SYNC_KEYS.forEach(function(x){ data[x[0]] = J(s[x[0]]); bytes += new Blob([data[x[0]]]).size; });
+  if(bytes > 1000000){ var e = new Error("too big"); e.code = "too-big"; throw e; }
+  return data;
+}
+function decodeState(snap){
+  var d = snap && snap.exists() ? (snap.data().data || {}) : {}, s = {};
+  SYNC_KEYS.forEach(function(x){
+    var v = null;
+    try{ if(typeof d[x[0]] === "string") v = JSON.parse(d[x[0]]); }catch(e){}
+    s[x[0]] = x[2] ? (Array.isArray(v) ? v : []) : (v === undefined ? null : v);
+  });
+  return s;
+}
+function baseFor(uid){ var m = readJSON(SYNC, null); return m && m.uid === uid && m.base ? m.base : emptyState(); }
+function saveBase(uid, base){ try{ localStorage.setItem(SYNC, J({uid:uid, base:base})); }catch(e){} }
+
+/* 병합 결과를 저장소와 화면에 반영 */
+function applyLocal(s){
+  var changed = [];
+  SYNC_KEYS.forEach(function(x){
+    var raw = localStorage.getItem(x[1]), cur = raw === null ? (x[2] ? "[]" : "null") : raw, next = J(s[x[0]]);
+    if(cur === next) return;
+    if(s[x[0]] == null) localStorage.removeItem(x[1]); else localStorage.setItem(x[1], next);
+    changed.push(x[0]);
+  });
+  if(!changed.length) return false;
+  var has = function(k){ return changed.indexOf(k) >= 0; };
+  if(has("records")){ records = load(); openIds.forEach(function(id){ if(!records.some(function(r){ return r.id === id; })) openIds.delete(id); }); renderHistory(); }
+  if(has("beans")){ beans = loadBeans(); renderBeans(); }
+  if(has("records") || has("beans")) renderRecent();
+  if(has("recipes")){ recipes = loadRecipes(); renderPresets(); }
+  ["sites","channels","videos"].forEach(function(k){ if(has(k)){ LINKS[k].items = loadLinks(k); renderLinks(k); } });
+  backupNow(false);
+  return true;
+}
+
+function setCloudState(st){ cloud.state = st; renderAccount(); }
+function cloudRef(uid){ return cloud.fb.fs.doc(cloud.db, "users", uid, "appData", "syncState"); }
+/* 저장할 때마다 호출. 0.5초 모아서 업로드 */
+function cloudTouch(){
+  if(!cloud.user) return;
+  clearTimeout(cloud.timer);
+  setCloudState(navigator.onLine ? "busy" : "offline");
+  cloud.timer = setTimeout(upload, 500);
+}
+function upload(){
+  var user = cloud.user, fs = cloud.fb && cloud.fb.fs;
+  clearTimeout(cloud.timer); cloud.timer = null;
+  if(!user || !fs) return Promise.resolve();
+  if(cloud.busy){ cloud.again = true; return cloud.busy; }
+  if(!navigator.onLine){ setCloudState("offline"); return Promise.resolve(); }
+  var L1, M, base = baseFor(user.uid), ref = cloudRef(user.uid);
+  try{ L1 = localState(); }catch(e){ cloudError(e); return Promise.resolve(); }
+  setCloudState("busy");
+  cloud.busy = fs.runTransaction(cloud.db, function(tx){
+    return tx.get(ref).then(function(snap){
+      var remote = decodeState(snap);
+      M = mergeState(base, L1, remote);
+      if(snap.exists() && J(M) === J(remote)) return;
+      tx.set(ref, {v:1, data:encodeState(M), updatedAt:fs.serverTimestamp()});
+    });
+  }).then(function(){
+    if(cloud.user !== user) return;
+    saveBase(user.uid, M);
+    var L2 = localState(), fin = J(L2) === J(L1) ? M : mergeState(L1, L2, M);
+    applyLocal(fin);
+    if(J(fin) !== J(M)) cloud.again = true;
+    else if(!cloud.timer) setCloudState("ok");
+  }).catch(cloudError).then(function(){
+    cloud.busy = null;
+    if(cloud.again && cloud.user){ cloud.again = false; return upload(); }
+  });
+  return cloud.busy;
+}
+function cloudError(e){
+  var code = (e && e.code) || "", msg = (e && e.message) || "";
+  if(!cloud.user) return;
+  if(msg === "damaged"){ setCloudState("error"); toast("저장된 기록을 읽지 못해 클라우드 동기화를 멈췄습니다. CSV 백업으로 복원해 주세요.", "error"); return; }
+  if(!navigator.onLine || /unavailable|deadline-exceeded/.test(code) || /offline/i.test(msg)){ setCloudState("offline"); return; }
+  setCloudState("error");
+  toast(code === "too-big" ? "클라우드 저장 한도(1MB)를 넘어 동기화하지 못했습니다. 기록은 이 기기에 저장돼 있습니다."
+    : code === "permission-denied" ? "클라우드 접근이 거부되었습니다. Firestore 보안 규칙을 확인해 주세요."
+    : "클라우드 동기화에 실패했습니다. 기록은 이 기기에 안전하게 저장돼 있습니다.", "error");
+}
+function stopListen(){ if(cloud.unsub){ try{ cloud.unsub(); }catch(e){} cloud.unsub = null; } }
+/* 다른 기기의 변경을 실시간으로 받습니다. 캐시(오프라인) 스냅샷은 빈 데이터일 수 있어 무시 */
+function listen(user){
+  stopListen();
+  setCloudState(navigator.onLine ? "busy" : "offline");
+  cloud.unsub = cloud.fb.fs.onSnapshot(cloudRef(user.uid), {includeMetadataChanges:true}, function(snap){
+    if(cloud.user !== user) return;
+    if(snap.metadata.fromCache){ setCloudState("offline"); return; }
+    if(snap.metadata.hasPendingWrites) return;
+    if(cloud.busy){ cloud.again = true; return; }
+    var remote = decodeState(snap), merged;
+    try{ merged = mergeState(baseFor(user.uid), localState(), remote); applyLocal(merged); }
+    catch(e){ if(e && e.message === "damaged") cloudError(e); else toast("저장 공간에 쓸 수 없어 클라우드 변경을 반영하지 못했습니다.", "error"); return; }
+    saveBase(user.uid, remote);
+    if(J(merged) !== J(remote)) cloudTouch();
+    else if(!cloud.timer) setCloudState("ok");
+  }, cloudError);
+}
+
+function loadFirebase(){
+  if(cloud.loading) return cloud.loading;
+  if(!dynImport) return Promise.reject(new Error("unsupported"));
+  cloud.loading = Promise.all([dynImport(FB_URL + "firebase-app.js"), dynImport(FB_URL + "firebase-auth.js"), dynImport(FB_URL + "firebase-firestore.js")]).then(function(m){
+    var app = m[0].initializeApp(firebaseConfig), A = m[1];
+    cloud.fb = {auth:A, fs:m[2]};
+    /* 안드로이드 앱(웹뷰)은 팝업/리다이렉트 리졸버 없이 IndexedDB 세션만 사용 */
+    cloud.auth = nativeApp ? A.initializeAuth(app, {persistence:[A.indexedDBLocalPersistence, A.browserLocalPersistence]}) : A.getAuth(app);
+    cloud.auth.languageCode = "ko";
+    cloud.db = m[2].getFirestore(app);
+    A.onAuthStateChanged(cloud.auth, onUser);
+    return cloud.fb;
+  });
+  cloud.loading.catch(function(){ cloud.loading = null; });
+  return cloud.loading;
+}
+function onUser(u){
+  if(u && localStorage.getItem(SIGNOUT)){ cloud.fb.auth.signOut(cloud.auth).catch(function(){}); return; }
+  try{ localStorage.removeItem(SIGNOUT); }catch(e){}
+  var prev = cloud.user;
+  if(!u){
+    stopListen(); cloud.user = null;
+    try{ localStorage.removeItem(ACCOUNT); }catch(e){}
+    setCloudState("");
+    return;
+  }
+  cloud.user = u;
+  try{ localStorage.setItem(ACCOUNT, J({uid:u.uid, name:u.displayName || "", email:u.email || "", photo:u.photoURL || ""})); }catch(e){}
+  if(damaged){ try{ localStorage.removeItem(SYNC); }catch(e){} cloudError(new Error("damaged")); return; }
+  if(!prev || prev.uid !== u.uid){
+    listen(u);
+    if(cloud.logging){ cloud.logging = false; toast("로그인했습니다. 기록을 동기화합니다.", "success"); }
+  }
+  renderAccount();
+}
+function authError(e){
+  var code = (e && e.code) || "", msg = (e && e.message) || "";
+  if(/popup-closed-by-user|cancelled-popup-request|user-cancelled/.test(code) || /cancel/i.test(msg)) return;
+  toast(code === "auth/network-request-failed" || (!code && /import|fetch|module|load/i.test(msg)) ? "인터넷 연결을 확인한 뒤 다시 시도해 주세요."
+    : code === "auth/unauthorized-domain" ? "Firebase 콘솔의 승인된 도메인에 " + location.hostname + "을(를) 추가해 주세요."
+    : code === "auth/operation-not-allowed" ? "Firebase 콘솔에서 Google 로그인을 사용 설정해 주세요."
+    : msg === "unsupported" ? "이 환경에서는 로그인을 지원하지 않습니다."
+    : "로그인하지 못했습니다" + (code ? " (" + code + ")" : "") + ".", "error");
+}
+function setLoginBusy(on){ $("loginBtn").disabled = on; $("loginText").textContent = on ? "로그인 중..." : "Google로 로그인하여 동기화"; }
+function login(){
+  if(!navigator.onLine){ toast("인터넷에 연결된 뒤 로그인해 주세요.", "error"); return; }
+  setLoginBusy(true); cloud.logging = true;
+  try{ localStorage.removeItem(SIGNOUT); }catch(e){}
+  var done = function(){ setLoginBusy(false); };
+  if(nativeApp){
+    /* Google은 앱 내부 웹뷰의 OAuth를 막으므로 네이티브 로그인 후 ID 토큰으로 Firebase에 로그인 */
+    var plugin = window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseAuthentication;
+    if(!plugin){ done(); ask("앱 로그인 설정이 필요합니다", "Google은 앱 내부 웹뷰에서의 로그인을 차단합니다.\n@capacitor-firebase/authentication 플러그인을 설치한 버전에서 로그인할 수 있습니다.", []); return; }
+    plugin.signInWithGoogle().then(function(res){
+      var token = res && res.credential && res.credential.idToken;
+      if(!token) throw new Error("no idToken");
+      return loadFirebase().then(function(fb){ return fb.auth.signInWithCredential(cloud.auth, fb.auth.GoogleAuthProvider.credential(token)); });
+    }).catch(function(e){ cloud.logging = false; authError(e); }).then(done);
+    return;
+  }
+  loadFirebase().then(function(fb){
+    var provider = new fb.auth.GoogleAuthProvider();
+    provider.setCustomParameters({prompt:"select_account"});
+    var redirect = function(){ localStorage.setItem(REDIRECT, "1"); return fb.auth.signInWithRedirect(cloud.auth, provider); };
+    /* 팝업 우선, 막히거나 지원하지 않는 환경(모바일 웹뷰·일부 PWA)은 리다이렉트로 */
+    return fb.auth.signInWithPopup(cloud.auth, provider).catch(function(e){
+      if(/popup-blocked|operation-not-supported|web-storage-unsupported/.test((e && e.code) || "")) return redirect();
+      throw e;
+    });
+  }).catch(function(e){ cloud.logging = false; try{ localStorage.removeItem(REDIRECT); }catch(_){} authError(e); }).then(done);
+}
+function logout(){
+  ask("로그아웃할까요?", "이 기기의 기록은 그대로 남습니다.\n다른 기기와의 동기화만 멈춥니다.", [{label:"로그아웃", value:true, cls:"primary"}]).then(function(ok){
+    if(!ok) return;
+    var flush = cloud.user && navigator.onLine ? Promise.race([upload(), new Promise(function(r){ setTimeout(r, 4000); })]) : Promise.resolve();
+    flush.catch(function(){}).then(function(){
+      stopListen();
+      var plugin = nativeApp && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseAuthentication;
+      if(plugin) plugin.signOut().catch(function(){});
+      if(cloud.auth) return cloud.fb.auth.signOut(cloud.auth);
+      localStorage.setItem(SIGNOUT, "1"); /* SDK를 못 불러온 상태면 다음에 불러올 때 로그아웃 */
+    }).catch(function(){ try{ localStorage.setItem(SIGNOUT, "1"); }catch(e){} }).then(function(){
+      cloud.user = null; clearTimeout(cloud.timer); cloud.timer = null;
+      try{ localStorage.removeItem(ACCOUNT); }catch(e){}
+      setCloudState("");
+      toast("로그아웃했습니다. 기록은 이 기기에 남아 있습니다.");
+    });
+  });
+}
+var BADGES = {ok:"동기화 완료", busy:"동기화 중...", offline:"오프라인 대기", error:"동기화 오류", "":"연결 중..."};
+function renderAccount(){
+  var acc = cloud.user ? {name:cloud.user.displayName || "", email:cloud.user.email || "", photo:cloud.user.photoURL || ""} : readJSON(ACCOUNT, null);
+  $("acOut").hidden = !!acc; $("acIn").hidden = !acc;
+  if(!acc) return;
+  $("acName").textContent = acc.name || acc.email || "Google 계정";
+  $("acEmail").textContent = acc.name ? acc.email : "";
+  var sig = acc.photo + "|" + acc.name + acc.email;
+  if(cloud.avatar !== sig){
+    cloud.avatar = sig;
+    var box = $("acAvatar"), initial = function(){ box.textContent = (Array.from(acc.name || acc.email || "?")[0] || "?").toUpperCase(); };
+    box.textContent = "";
+    if(acc.photo){ var img = new Image(); img.alt = ""; img.referrerPolicy = "no-referrer"; img.onerror = function(){ img.remove(); initial(); }; img.src = acc.photo; box.appendChild(img); }
+    else initial();
+  }
+  var st = cloud.user ? cloud.state : (navigator.onLine ? "" : "offline");
+  $("acBadge").className = "ac-badge" + (st === "ok" ? "" : st === "" ? " busy" : " " + st);
+  $("acBadge").textContent = BADGES[st] || BADGES[""];
+}
+$("loginBtn").addEventListener("click", login);
+$("logoutBtn").addEventListener("click", logout);
+window.addEventListener("online", function(){ if(cloud.user) cloudTouch(); else if(readJSON(ACCOUNT, null)) bootCloud(); else renderAccount(); });
+window.addEventListener("offline", function(){ if(cloud.user) setCloudState("offline"); else renderAccount(); });
+document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "visible" && cloud.user && cloud.state !== "ok" && navigator.onLine) cloudTouch(); });
+/* 로그인했던 기기거나 리다이렉트 로그인에서 돌아온 경우에만 SDK를 불러옵니다 (비로그인 사용자는 네트워크 사용 없음) */
+function bootCloud(){
+  if(!dynImport){ $("account").hidden = true; return; }
+  var acc = readJSON(ACCOUNT, null), back = false;
+  try{ back = !!localStorage.getItem(REDIRECT); }catch(e){}
+  renderAccount();
+  if((!acc && !back) || !navigator.onLine) return;
+  if(back){ cloud.logging = true; setLoginBusy(true); }
+  loadFirebase().then(function(fb){
+    if(!back) return;
+    return fb.auth.getRedirectResult(cloud.auth).catch(function(e){ cloud.logging = false; authError(e); });
+  }).catch(function(e){ if(back) authError(e); if(acc) renderAccount(); }).then(function(){
+    if(back){ try{ localStorage.removeItem(REDIRECT); }catch(e){} setLoginBusy(false); }
+  });
+}
+setInterval(function(){ if(!cloud.fb && navigator.onLine && readJSON(ACCOUNT, null)) bootCloud(); }, 60000);
+
+/* ───────── 시작 ───────── */
+window.addEventListener("beforeunload", function(e){ if(dirty || beanDirty || timer.running || unsaved){ e.preventDefault(); e.returnValue = ""; } });
+fillForm({});
+fillBeanForm({});
+renderBeans();
+renderPresets();
+renderHistory();
+Object.keys(LINKS).forEach(renderLinks);
+restoreBackup();
+bootCloud();
+window.addEventListener("load", registerSW);
+try{ localStorage.setItem("coffeeLog.test","1"); localStorage.removeItem("coffeeLog.test"); }
+catch(e){ toast("이 환경에서는 저장이 되지 않습니다. Chrome/Edge 등에서 열어 주세요.", "error"); }
+})();
+</script>
+</body>
+</html>

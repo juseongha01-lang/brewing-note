@@ -1,0 +1,12 @@
+{
+  "appId": "com.brewingnote.app",
+  "appName": "브루잉 노트",
+  "webDir": "docs",
+  "backgroundColor": "#FAF7F2",
+  "plugins": {
+    "SystemBars": {
+      "style": "LIGHT",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

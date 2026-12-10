@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="브루잉 노트">
+  <rect width="512" height="512" fill="#FAF7F2"/>
+  <path d="M156 136H356L298 272H214Z" fill="#2C221E" stroke="#2C221E" stroke-width="28" stroke-linejoin="round"/>
+  <path d="M212 160 238 256M300 160 274 256" fill="none" stroke="#FAF7F2" stroke-width="10" stroke-linecap="round"/>
+  <rect x="172" y="280" width="168" height="26" rx="13" fill="#2C221E"/>
+  <path d="M256 322C256 322 224 358 224 381A32 32 0 0 0 288 381C288 358 256 322 256 322Z" fill="#A66E38"/>
+</svg>
