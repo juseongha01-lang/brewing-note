@@ -2607,13 +2607,13 @@ $("rFetch").addEventListener("click", function(){ importLink($("rLink").value); 
 /* ── AI 영상 분석 (Firebase AI Logic · Gemini Developer API, Spark 무료 등급) ──
    SDK를 올리지 않고 AI Logic 주소를 직접 부릅니다(SDK와 같은 주소·헤더). 사용량은 brewing-note 프로젝트의 무료 한도에서 차감됩니다. */
 var AI_MODEL = "gemini-3.5-flash-lite", AI_DAILY = 10, AI_USE = "coffeeLog.aiUse.v1";
-/* App Check(reCAPTCHA v3): 이 앱에서 온 요청임을 증명하는 토큰. 사이트 키는 공개 값입니다(비밀 키는 Firebase 콘솔에만 있음).
+/* App Check(Fraud Defense = reCAPTCHA Enterprise, 월 1만 건 무료, 결제 미연결이면 초과 시 오류만): 이 앱에서 온 요청임을 증명하는 토큰. 사이트 키는 공개 값입니다(비밀 키는 Firebase 콘솔에만 있음).
    AI 분석을 처음 누를 때만 불러옵니다. 실패하면 토큰 없이 보내고, 콘솔에서 '적용' 상태면 서버가 거절합니다. */
-var RECAPTCHA_SITE_KEY = "6Ld5YUUuAAAAAPm_uN5cMy6UfslIoF-wR1hx5BVP", appCheckP = null;
+var RECAPTCHA_SITE_KEY = "6Ldf2UQuAAAAAKW_QdRpIQsq7sz6ng-ba5hCxeLy", appCheckP = null;
 function appCheckToken(){
   if(!appCheckP) appCheckP = loadFirebase().then(function(){ return dynImport(FB_URL + "firebase-app-check.js"); }).then(function(AC){
     return dynImport(FB_URL + "firebase-app.js").then(function(A){
-      var ac = AC.initializeAppCheck(A.getApp(), {provider:new AC.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled:true});
+      var ac = AC.initializeAppCheck(A.getApp(), {provider:new AC.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled:true});
       return function(){ return AC.getToken(ac, false).then(function(t){ return t && t.token || ""; }); };
     });
   });
