@@ -683,7 +683,8 @@ button.stat-row{cursor:pointer}
     </div>
     <div class="card fold" id="bagBox">
       <div class="row-btns" id="bagScanRow" style="margin:14px 15px 0" hidden>
-        <button type="button" class="btn accent" id="bagScan">봉투 스캔 (카메라)</button>
+        <button type="button" class="btn accent" id="bagScan">카메라 스캔</button>
+        <button type="button" class="btn" id="bagPick">앨범에서 선택</button>
       </div>
       <p class="hint" id="bagScanMsg" style="margin:6px 18px 0" aria-live="polite" hidden></p>
       <button type="button" class="fold-btn" id="bagBtn" aria-expanded="false" aria-controls="bagWrap">봉투 문구로 자동 채우기</button>
@@ -2368,30 +2369,47 @@ $("bagRun").addEventListener("click", function(){
   if(!text.trim()){ $("bagMsg").textContent = "봉투에 적힌 글을 먼저 붙여 넣어 주세요."; $("bagText").focus(); return; }
   applyBagResult(parseBag(text));
 });
-/* 안드로이드 전용 봉투 스캔: 카메라로 찍고 기기 안에서 글자를 읽습니다(사진은 저장·전송하지 않고 바로 지워집니다) */
+/* 안드로이드 전용 봉투 스캔: 카메라로 찍거나 앨범에서 골라 기기 안에서 글자를 읽습니다(사진은 저장·전송하지 않습니다) */
 var bagScanPlugin = (function(){ try{ return nativeApp && window.Capacitor.Plugins && window.Capacitor.Plugins.BagScan || null; }catch(e){ return null; } })();
 if(bagScanPlugin) $("bagScanRow").hidden = false;
+/* 스캔 중·직후(1.2초)에는 뒤로가기 버튼이 화면을 닫거나 앱을 내리지 않게 막습니다 (뒤로가기 처리기에서 확인) */
+var bagScanning = false, bagScanGuardUntil = 0;
+function bagScanBusy(){ return bagScanning || Date.now() < bagScanGuardUntil; }
 function bagScanSay(t){ var el = $("bagScanMsg"); el.textContent = t || ""; el.hidden = !t; }
-$("bagScan").addEventListener("click", function(){
-  if(!bagScanPlugin) return;
-  var btn = this;
-  btn.disabled = true;
-  bagScanSay("카메라로 원두 봉투를 찍어 주세요…");
-  Promise.resolve(bagScanPlugin.scanBag()).then(function(res){
+function runBagScan(method, startMsg, retryHint, permHint){
+  if(!bagScanPlugin || bagScanning) return;
+  var btns = [$("bagScan"), $("bagPick")];
+  bagScanning = true;
+  btns.forEach(function(b){ b.disabled = true; });
+  bagScanSay(startMsg);
+  var p;
+  try{ p = Promise.resolve(bagScanPlugin[method]()); }catch(e){ p = Promise.reject(e); }
+  p.then(function(res){
     res = res || {};
     if(res.cancelled){ bagScanSay(""); return; }
     var text = String(res.text || "").trim();
-    if(!text){ bagScanSay("글자를 읽지 못했어요. 밝은 곳에서 글자가 또렷하게 보이도록 다시 찍어 주세요."); return; }
+    if(!text){ bagScanSay("글자를 읽지 못했어요. " + retryHint); return; }
     $("bagText").value = text;
-    bagScanSay("글자를 읽는 중…");
     var n = applyBagResult(parseBag(text));
-    bagScanSay(n ? "" : "글자는 읽었지만 항목을 찾지 못했어요. 아래 '봉투 문구로 자동 채우기'에서 읽은 글을 확인하고 직접 고쳐 주세요.");
+    bagScanSay(n ? n + "개 항목을 채웠어요. 확인 후 원두 저장을 눌러 주세요." : "글자는 읽었지만 항목을 찾지 못했어요. 아래 '봉투 문구로 자동 채우기'에서 읽은 글을 확인하고 직접 고쳐 주세요.");
   }).catch(function(err){
     var m = String((err && (err.message || err.errorMessage)) || err || "");
-    if(/denied|permission|권한/i.test(m)) bagScanSay("카메라 권한이 필요해요. 휴대폰 설정 > 앱 > 브루잉 노트 > 권한에서 카메라를 허용해 주세요.");
+    if(/denied|permission|권한/i.test(m)) bagScanSay(permHint);
     else if(/cancel/i.test(m)) bagScanSay("");
     else bagScanSay("봉투를 읽지 못했어요. 다시 시도하거나 글을 직접 붙여 넣어 주세요.");
-  }).then(function(){ btn.disabled = false; });
+  }).then(function(){
+    bagScanGuardUntil = Date.now() + 1200;
+    bagScanning = false;
+    btns.forEach(function(b){ b.disabled = false; });
+    /* 카메라·앨범에서 돌아왔을 때 다른 화면으로 밀려나지 않고 원두 화면에 머물도록 보장 */
+    if($("view-beans").hidden) showView("beans");
+  });
+}
+$("bagScan").addEventListener("click", function(){
+  runBagScan("scanBag", "카메라로 원두 봉투를 찍어 주세요…", "밝은 곳에서 글자가 또렷하게 보이도록 다시 찍어 주세요.", "카메라 권한이 필요해요. 휴대폰 설정 > 앱 > 브루잉 노트 > 권한에서 카메라를 허용해 주세요.");
+});
+$("bagPick").addEventListener("click", function(){
+  runBagScan("pickBag", "앨범에서 원두 봉투 사진을 골라 주세요…", "글자가 또렷하게 보이는 다른 사진을 골라 주세요.", "사진을 읽을 권한이 없어요. 다시 시도해 주세요.");
 });
 $("bagClear").addEventListener("click", function(){ $("bagText").value = ""; $("bagMsg").textContent = ""; $("bagText").focus(); });
 
@@ -3602,7 +3620,11 @@ function restoreBackup(){
   /* 설치형 앱: 닫을 것이 있으면 닫고, 첫 화면이면 홈 화면으로 (타이머와 입력은 유지) */
   if(nativeApp) try{
     var app = window.Capacitor.Plugins.App;
-    app.addListener("backButton", function(){ if(here() > 0) history.back(); else app.minimizeApp(); });
+    app.addListener("backButton", function(){
+      /* 카메라·앨범 스캔 중이거나 막 끝난 직후의 뒤로가기는 무시 (스캔 취소가 앱 종료·화면 이동으로 번지지 않게) */
+      if(typeof bagScanBusy === "function" && bagScanBusy()) return;
+      if(here() > 0) history.back(); else app.minimizeApp();
+    });
   }catch(e){}
 })();
 
