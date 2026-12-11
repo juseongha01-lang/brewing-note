@@ -115,6 +115,18 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--crema);box-
 .timer-btns .btn{padding:0 4px;font-size:13.5px;min-height:44px}
 @media (min-width:600px){.timer-btns{width:auto;grid-template-columns:repeat(4,auto)}.timer-btns .btn{padding:0 14px}}
 .next{font-size:13px;color:var(--crema-deep);font-weight:600;margin-top:8px}
+.next-card{margin-top:10px;padding:10px 14px 12px;border-radius:14px;background:var(--crema-soft);border:1px solid #E5D2BC}
+[data-theme="dark"] .next-card{border-color:var(--line)}
+.nc-top{display:flex;align-items:baseline;gap:8px;font-size:13px;color:var(--sub);font-weight:600}
+.nc-top .nc-time{color:var(--crema-deep);font-variant-numeric:tabular-nums}
+.nc-top .nc-left{margin-left:auto;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.nc-top .nc-left.soon{color:var(--crema-deep)}
+.nc-main{margin-top:2px;font-size:26px;font-weight:800;line-height:1.25;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.nc-main small{font-size:15px;font-weight:700;color:var(--crema-deep);margin-left:6px}
+.nc-main.text{font-size:18px;font-weight:700}
+.nc-now{margin-top:2px;font-size:12.5px;color:var(--sub)}
+.nc-bar{height:6px;margin-top:8px;border-radius:99px;background:rgba(166,110,56,.18);overflow:hidden}
+.nc-bar i{display:block;height:100%;width:0;background:var(--crema);border-radius:99px;transition:width .2s linear}
 .bloom-row{display:flex;align-items:center;gap:6px;margin-top:8px}
 .bloom-row[hidden]{display:none}
 .bloom-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 4px 2px 12px;border:1px solid var(--line);border-radius:999px;background:var(--crema-soft);font-size:13px;font-weight:600;color:var(--crema-deep)}
@@ -773,6 +785,10 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--crema);box-
           <label class="switch"><input type="checkbox" id="setWake" aria-label="추출 중 화면 꺼짐 방지"><span class="track" aria-hidden="true"></span></label>
         </div>
         <div class="set-item">
+          <div class="set-text"><b>단계 3초 전 예고</b><small>가이드의 다음 푸어 3초 전에 짧은 소리·진동으로 미리 알립니다. (진동·소리 알림 설정을 따릅니다)</small></div>
+          <label class="switch"><input type="checkbox" id="setPreAlert" aria-label="단계 3초 전 예고"><span class="track" aria-hidden="true"></span></label>
+        </div>
+        <div class="set-item">
           <div class="set-text"><b>시작할 때 뜸 자동 기록</b><small>타이머를 시작하면 0:00 뜸을 랩 첫 줄에 자동으로 남깁니다. 이후 '랩 기록'은 푸어를 시작한 시점입니다.</small></div>
           <label class="switch"><input type="checkbox" id="setBloom" aria-label="시작할 때 뜸 자동 기록"><span class="track" aria-hidden="true"></span></label>
         </div>
@@ -946,7 +962,7 @@ function loadSettings(){
   var r = num(s.ratio);
   return {grinder:String(s.grinder || "").trim(), dripper:String(s.dripper || "").trim(), ratio:r >= 1 && r <= 30 ? r : "",
     vibrate:s.vibrate !== false, sound:s.sound !== false, wakeLock:s.wakeLock !== false,
-    autoBloom:s.autoBloom !== false, bloomMult:num(s.bloomMult) >= 1.5 && num(s.bloomMult) <= 3 ? num(s.bloomMult) : 2,
+    autoBloom:s.autoBloom !== false, preAlert:s.preAlert !== false, bloomMult:num(s.bloomMult) >= 1.5 && num(s.bloomMult) <= 3 ? num(s.bloomMult) : 2,
     theme:["system","light","dark"].indexOf(s.theme) >= 0 ? s.theme : "light", unit:s.unit === "F" ? "F" : "C"};
 }
 var settings = loadSettings();
@@ -1011,7 +1027,7 @@ function tempText(c){ var v = tempOut(c); return v === "" ? "-" : v + unitLabel(
 var QUICK_F = [190,194,198,200,202,205];
 
 /* 타이머 알림: 진동(Haptics 플러그인 → Vibration API)과 소리(Web Audio). 미지원이면 조용히 건너뜀 */
-var audioCtx = null, alertIdx = null;
+var audioCtx = null, alertIdx = null, preIdx = null;
 function canVibrate(){ try{ return !!((nativeApp && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics) || navigator.vibrate); }catch(e){ return false; } }
 function canBeep(){ return !!(window.AudioContext || window.webkitAudioContext); }
 function unlockAudio(){
@@ -1049,6 +1065,23 @@ function buzz(){
 function stepAlert(){
   if(settings.vibrate) buzz();
   if(settings.sound) beep();
+}
+/* 단계 3초 전 예고: 본 알림보다 짧고 낮은 소리·짧은 진동 */
+function preAlert(){
+  if(settings.preAlert === false) return;
+  try{
+    if(settings.vibrate){
+      var h = nativeApp && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
+      if(h && h.vibrate) Promise.resolve(h.vibrate({duration:80})).catch(function(){}); else if(navigator.vibrate) navigator.vibrate(80);
+    }
+    if(settings.sound){
+      unlockAudio(); if(!audioCtx) return;
+      var t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = 660;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.15, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .12);
+      o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + .14);
+    }
+  }catch(e){}
 }
 
 /* ───────── 유틸 ───────── */
@@ -1184,6 +1217,28 @@ function brewStatsText(st){
   if(!st || !st.bloom) return "";
   return "뜸 " + (st.bloomG ? st.bloomG + "g" : "") + (st.bloomSec !== null ? (st.bloomG ? " · " : "") + st.bloomSec + "초" : "") + " · 푸어 " + st.pours + "회";
 }
+/* 가이드 단계 → 목표 무게. 숫자가 계속 커지면 '누적', 아니면 '이번 붓는 양'으로 봄.
+   "+50g"·"추가"는 이번 양, "~까지"·"누적"·"총"은 누적으로 단계마다 우선 적용. g가 없는 단계는 total/add가 "" */
+function stepTargets(steps){
+  var rows = (steps || []).map(function(st){
+    var text = String(st[1] == null ? "" : st[1]), m = /(\+\s*)?(\d+(?:\.\d+)?)\s*(?:g|그램|ml)(?![a-z])/i.exec(text);
+    var g = m ? num(m[2]) : "", kind = "";
+    if(m) kind = m[1] || /추가/.test(text) ? "add" : /까지|누적|총/.test(text) ? "total" : "";
+    return {at:toSec(st[0]), text:text, g:g === 0 ? "" : g, kind:kind};
+  });
+  var plain = rows.filter(function(r){ return r.g !== "" && !r.kind; }).map(function(r){ return r.g; });
+  var rising = plain.length > 1 && plain.every(function(v, i){ return !i || v > plain[i-1]; });
+  var sum = 0;
+  return rows.map(function(r){
+    var out = {at:r.at, text:r.text, total:"", add:""};
+    if(r.g === ""){ return out; }
+    var cum = r.kind ? r.kind === "total" : rising;
+    if(cum){ out.total = r.g; out.add = Math.round((r.g - sum) * 100) / 100; sum = r.g; }
+    else { out.add = r.g; sum = Math.round((sum + r.g) * 100) / 100; out.total = sum; }
+    if(out.add <= 0) out.add = "";
+    return out;
+  });
+}
 /* 뜸 물 기본값: ① 가이드의 0:00 단계 g ② 다시 내리기한 지난 기록의 뜸 g ③ 원두량 × 배수 ④ 없음 */
 function bloomGuess(steps, prevG, dose, mult){
   var first = (steps || []).find(function(st){ return toSec(st[0]) === 0; });
@@ -1286,7 +1341,7 @@ document.addEventListener("keydown", function(e){
 /* ───────── 타이머 ───────── */
 var timer = {running:false, base:0, start:0, tick:null};
 var laps = [];
-var guideSteps = [];
+var guideSteps = [], guideTarget = null;
 /* 뜸 칩 상태: manual=직접 고친 값 유지, skip=이번 추출은 뜸 없음, prev=다시 내리기한 지난 기록의 뜸 g */
 var bloom = {manual:false, skip:false, prev:""};
 function renderBloom(){
@@ -1312,6 +1367,27 @@ function renderLaps(){
   }).join("");
   $("laps").scrollTop = $("laps").scrollHeight;
 }
+/* 타이머 아래 '다음 푸어' 큰 안내 카드 */
+function renderNextCard(active, s, now, ni){
+  var box = $("next");
+  if(!active || !guideSteps.length){ box.hidden = true; box.innerHTML = ""; return; }
+  var T = stepTargets(guideSteps), html = "";
+  var weight = function(t){ return t.total !== "" ? "누적 " + t.total + "g" + (t.add !== "" && t.add !== t.total ? "<small>+" + t.add + "g</small>" : "") : ""; };
+  var nowLine = now >= 0 ? '<div class="nc-now">지금 · ' + (T[now].total !== "" ? T[now].total + "g까지" : esc(T[now].text)) + "</div>" : "";
+  if(ni >= 0){
+    var t = T[ni], left = Math.ceil(t.at - s), from = now >= 0 && T[now].at !== null ? T[now].at : 0;
+    var pct = t.at > from ? Math.min(100, Math.max(0, (s - from) / (t.at - from) * 100)) : 0, w = weight(t);
+    html = '<div class="nc-top"><span>다음 푸어</span><span class="nc-time">' + esc(guideSteps[ni][0]) + '</span><span class="nc-left' + (left <= 3 ? " soon" : "") + '">' + left + "초 남음</span></div>" +
+      (w ? '<div class="nc-main">' + w + "</div>" : '<div class="nc-main text">' + esc(t.text) + "</div>") + nowLine +
+      '<div class="nc-bar" aria-hidden="true"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
+  }else if(guideTarget !== null && guideTarget > s){
+    html = '<div class="nc-top"><span>마지막 단계 이후</span><span class="nc-left">' + Math.ceil(guideTarget - s) + "초 남음</span></div>" +
+      '<div class="nc-main text">목표 시간 ' + fmtSec(guideTarget) + "까지</div>" + nowLine;
+  }else{
+    html = '<div class="nc-top"><span>가이드</span></div><div class="nc-main text">모든 단계를 마쳤습니다</div>' + nowLine;
+  }
+  box.className = "next next-card"; box.innerHTML = html; box.hidden = false;
+}
 function renderClock(){
   var s = elapsed();
   $("clock").textContent = fmtSec(s);
@@ -1319,13 +1395,18 @@ function renderClock(){
   $("startBtn").textContent = timer.running ? "일시정지" : (timer.base > 0 ? "계속" : "시작");
   $("lapBtn").disabled = !timer.running;
   if(!$("bloomRow").hidden === (timer.running || timer.base > 0)) renderBloom();
-  var active = timer.running || timer.base > 0, now = -1, nextText = "";
+  var active = timer.running || timer.base > 0, now = -1, ni = -1;
   guideSteps.forEach(function(st,i){
     var at = toSec(st[0]);
     if(!active || at === null) return;
     if(at <= s) now = i;
-    else if(!nextText) nextText = "다음 " + st[0] + " · " + st[1] + " (" + Math.ceil(at - s) + "초 후)";
+    else if(ni < 0) ni = i;
   });
+  /* 다음 단계 3초 전 예고 (화면 복귀 등으로 이미 지난 단계는 울리지 않음) */
+  if(timer.running && ni >= 0){
+    var rem = toSec(guideSteps[ni][0]) - s;
+    if(rem > 0 && rem <= 3 && preIdx !== ni){ preIdx = ni; preAlert(); }
+  }
   /* 가이드 단계 시점에 진동·소리 알림 (0:00 단계와 일시정지 후 재개 시점은 제외) */
   if(timer.running){
     if(alertIdx === null) alertIdx = now;
@@ -1335,7 +1416,7 @@ function renderClock(){
     }
   }
   $$("#guideBody li").forEach(function(li,i){ li.classList.toggle("now", i === now); });
-  $("next").textContent = nextText; $("next").hidden = !nextText;
+  renderNextCard(active, s, now, ni);
 }
 function applyTime(){
   if(elapsed() < 1) return false;
@@ -1370,7 +1451,7 @@ function pauseTimer(){
 }
 function stopAndClearTimer(){
   clearInterval(timer.tick);
-  timer.running = false; timer.base = 0; letSleep(); alertIdx = null;
+  timer.running = false; timer.base = 0; letSleep(); alertIdx = null; preIdx = null;
   renderClock();
 }
 $("startBtn").addEventListener("click", function(){
@@ -1379,16 +1460,23 @@ $("startBtn").addEventListener("click", function(){
     laps = [];
     /* 시작과 동시에 뜸 물을 붓는 흐름: 0:00 뜸 랩을 자동으로 남김 (일시정지 후 '계속'에서는 추가하지 않음) */
     if(settings.autoBloom !== false && !bloom.skip) laps.push({t:"0:00", g:num($("bloomG").value) || "", b:1});
-    alertIdx = null;
+    alertIdx = null; preIdx = null;
   }
   unlockAudio();
   timer.running = true; timer.start = Date.now(); dirty = true;
   timer.tick = setInterval(renderClock, 200); keepAwake();
   renderClock(); renderLaps();
 });
+/* 랩을 누르면 가이드의 해당 푸어 단계 '이번 붓는 양'을 미리 채움(뜸 랩이 있으면 0:00 단계는 뜸으로 봄) */
+function lapGuess(){
+  if(!guideSteps.length) return "";
+  var bloomed = laps.some(function(l){ return l.b; }), k = laps.filter(function(l){ return !l.b; }).length;
+  var pours = stepTargets(guideSteps).filter(function(t){ return !(bloomed && t.at === 0); });
+  return pours[k] && pours[k].add !== "" ? pours[k].add : "";
+}
 $("lapBtn").addEventListener("click", function(){
   if(!timer.running) return;
-  laps.push({t:fmtSec(elapsed()), g:""}); renderLaps();
+  laps.push({t:fmtSec(elapsed()), g:lapGuess()}); renderLaps();
 });
 $("laps").addEventListener("click", function(e){
   var b = e.target.closest("[data-mark]"); if(!b) return;
@@ -1419,7 +1507,8 @@ $("applyBtn").addEventListener("click", function(){
 /* ───────── 가이드 배너 ───────── */
 function setGuide(g){
   guideSteps = g && g.steps ? g.steps : [];
-  alertIdx = null;
+  guideTarget = g && g.target ? toSec(normTime(g.target)) : null;
+  alertIdx = null; preIdx = null;
   if(!bloom.manual) renderBloom();
   $("guide").hidden = !g;
   if(!g) { renderClock(); return; }
@@ -1982,8 +2071,8 @@ $("list").addEventListener("click", function(e){
       var copy = Object.assign(addSenses(Object.assign({}, r), {}), {date:todayStr(), rating:0, memo:"", flavors:[], laps:[]});
       var tip = "지난 추출: " + (r.time || "시간 미기록") + (r.rating ? " · " + r.rating.toFixed(1) + "점" : "") + (r.memo ? "\n" + r.memo : "");
       var names = lapNames(r.laps), st = brewStats(r.laps);
-      var steps = r.laps.map(function(l,i){ return [l.t, (l.b ? "뜸" : names[i] + " 푸어") + (l.g ? " · " + l.g + "g" : "")]; });
-      fillForm(copy, {guide:{title:"이전 기록 참고 · " + (r.bean || "이름 없는 원두"), steps:steps, tip:tip}, bloomG:st.bloom ? st.bloomG : ""});
+      var steps = r.laps.map(function(l,i){ return [l.t, (l.b ? "뜸" : names[i] + " 푸어") + (l.g ? " · " + (l.b ? "" : "+") + l.g + "g" : "")]; });
+      fillForm(copy, {guide:{title:"이전 기록 참고 · " + (r.bean || "이름 없는 원두"), steps:steps, tip:tip, target:r.time}, bloomG:st.bloom ? st.bloomG : ""});
       dirty = true;
     }
     showView("record");
@@ -2268,7 +2357,7 @@ $("presetList").addEventListener("click", function(e){
   go.then(function(ok){
     if(!ok) return;
     fillForm({bean:bean, blend:keep.blend, roast:keep.roast, process:keep.process, roastDate:keep.roastDate, grinder:grinder, dripper:p.dripper, grind:p.grind, temp:p.temp, dose:p.dose, water:p.water, time:p.time, mode:p.mode || "hot", ice:p.ice},
-             {guide:{title:p.name, steps:p.steps, tip:p.tip}});
+             {guide:{title:p.name, steps:p.steps, tip:p.tip, target:p.time}});
     dirty = true;
     showView("record");
     toast("레시피를 불러왔습니다");
@@ -3319,6 +3408,7 @@ function renderSettings(fillDefaults){
   if(fillDefaults){ $("defGrinder").value = settings.grinder; $("defDripper").value = settings.dripper; $("defRatio").value = settings.ratio; }
   $("setVibrate").checked = settings.vibrate; $("setSound").checked = settings.sound; $("setWake").checked = settings.wakeLock;
   $("setBloom").checked = settings.autoBloom !== false;
+  $("setPreAlert").checked = settings.preAlert !== false;
   if(document.activeElement !== $("setBloomMult")) $("setBloomMult").value = settings.bloomMult;
   $("vibrateDesc").textContent = "가이드의 뜸들이기·푸어링 시점마다 진동합니다." + (canVibrate() ? "" : " (이 기기에서는 지원하지 않습니다)");
   $("soundDesc").textContent = "가이드의 뜸들이기·푸어링 시점마다 짧은 알림음을 냅니다." + (canBeep() ? "" : " (이 기기에서는 지원하지 않습니다)");
@@ -3354,7 +3444,7 @@ $("defClear").addEventListener("click", function(){
   renderSettings(true); refreshBlankForm();
   toast("기본 추출 값을 지웠습니다.");
 });
-[["setVibrate","vibrate"],["setSound","sound"],["setWake","wakeLock"]].forEach(function(x){
+[["setVibrate","vibrate"],["setSound","sound"],["setWake","wakeLock"],["setPreAlert","preAlert"]].forEach(function(x){
   $(x[0]).addEventListener("change", function(){
     var on = this.checked, patch = {}; patch[x[1]] = on;
     if(!storeSettings(patch)){ this.checked = !on; return; }
