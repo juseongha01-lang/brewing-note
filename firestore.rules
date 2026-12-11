@@ -1,0 +1,30 @@
+rules_version = '2';
+// 브루잉 노트 Firestore 보안 규칙
+// - 로그인한 본인(uid)의 데이터만 읽고 쓸 수 있습니다.
+// - users/{uid}/items/{문서ID}: 기록 1건 = 문서 1개 (2026-12-11 새 동기화 방식)
+// - users/{uid}/appData/syncState: 예전 방식 문서 (이전용 백업, 읽기만 필요)
+// 적용 방법: Firebase 콘솔 > Firestore Database > 규칙 탭에 이 내용을 붙여 넣고 [게시]
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/items/{itemId} {
+      allow read, delete: if isOwner(uid);
+      // 쓰기 형식 검사: 종류·키는 문자열, 내용은 문자열(최대 약 900KB) 또는 삭제 표시(null)
+      allow create, update: if isOwner(uid)
+        && request.resource.data.kind is string
+        && request.resource.data.kind.size() <= 20
+        && request.resource.data.key is string
+        && request.resource.data.key.size() <= 2000
+        && request.resource.data.del is bool
+        && (request.resource.data.d == null
+            || (request.resource.data.d is string && request.resource.data.d.size() <= 900000));
+    }
+
+    match /users/{uid}/appData/{docId} {
+      allow read, write: if isOwner(uid);
+    }
+  }
+}

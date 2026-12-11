@@ -6,3 +6,5 @@ node_modules/
 .env
 .claude/settings.local.json
 CLAUDE.md
+# 개인 기록 백업 CSV는 공개 저장소에 올리지 않음 (C:\brewing-note\backups 에 보관)
+coffee-log-backup*.csv
