@@ -138,6 +138,7 @@ public class BagScanPlugin extends Plugin {
             Intent intent;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                intent.setType("image/*");
             } else {
                 intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
