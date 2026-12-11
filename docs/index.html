@@ -175,6 +175,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--crema);box-
 button.stat-row{cursor:pointer}
 .stat-note{font-size:12.5px;color:var(--sub);line-height:1.6}
 .link-row{display:flex;gap:6px}
+.ai-btn{width:100%;margin-top:8px;border-color:var(--crema);color:var(--crema-deep);background:var(--crema-soft)}
+.ai-btn[hidden]{display:none}
 .link-row input{flex:1}
 .link-row .btn{flex:none;padding:0 14px}
 #rLinkMsg{margin:6px 0 0;white-space:pre-line}
@@ -725,6 +727,7 @@ button.stat-row{cursor:pointer}
       <div id="rInput">
       <div class="field"><label for="rLink">링크로 가져오기 (유튜브 · 블로그)</label>
         <div class="link-row"><input type="url" id="rLink" inputmode="url" autocomplete="off" placeholder="https://youtu.be/… 또는 블로그 주소"><button type="button" class="btn" id="rFetch">가져오기</button></div>
+        <button type="button" class="btn ai-btn" id="rAi" hidden>✦ AI로 영상 속 레시피 분석</button>
         <p class="hint" id="rLinkMsg" aria-live="polite" hidden></p>
         <div class="later" id="laterBox" hidden><b>나중에 가져오기</b><div id="laterList"></div></div>
       </div>
@@ -887,12 +890,6 @@ button.stat-row{cursor:pointer}
       <p class="chip-note" id="chipNote"></p>
       <div class="chip-add"><input type="text" id="chipInput" maxlength="30" autocomplete="off" aria-label="새 칩 이름" placeholder="새 칩 이름"><button type="button" class="btn primary" id="chipAdd">추가</button></div>
       <div class="row-btns"><button type="button" class="btn" id="chipReset">기본 칩 복원</button></div>
-    </div>
-
-    <div class="card set-card">
-      <h2>링크 가져오기</h2>
-      <p class="chip-note">안드로이드 앱은 키 없이 유튜브·블로그를 가져옵니다. 웹에서 유튜브 설명란을 읽으려면 본인의 YouTube Data API 키를 넣으세요. 키는 이 기기에만 저장되고 동기화되지 않습니다.</p>
-      <div class="chip-add"><input type="password" id="ytKeyIn" autocomplete="off" aria-label="YouTube Data API 키" placeholder="YouTube Data API 키 (선택)"><button type="button" class="btn primary" id="ytKeySave">저장</button></div>
     </div>
 
     <div class="card set-card">
@@ -2491,7 +2488,7 @@ function toggleRecipeBox(open){
 function resetRecipeBox(){
   setRecipeMode(null);
   $("rText").value = ""; $("rPreview").hidden = true;
-  rSource = ""; $("rLink").value = ""; linkMsg("");
+  rSource = ""; $("rLink").value = ""; linkMsg(""); $("rAi").hidden = true;
   Object.keys(R_FIELDS).forEach(function(k){ $(R_FIELDS[k]).value = ""; });
   toggleRecipeBox(false);
 }
@@ -2559,7 +2556,7 @@ function blogFromHTML(h){
   if(!text) return null;
   return {title:metaOf(h, "og:title") || ((/<title>([^<]*)/i.exec(h) || [])[1] || "").trim(), text:text.slice(0, 20000)};
 }
-var LATER = "coffeeLog.laterLinks.v1", YT_KEY = "coffeeLog.ytKey.v1", rSource = "";
+var LATER = "coffeeLog.laterLinks.v1", rSource = "";
 function laterList(){ try{ var v = JSON.parse(localStorage.getItem(LATER) || "[]"); return Array.isArray(v) ? v : []; }catch(e){ return []; } }
 function setLater(list){ try{ localStorage.setItem(LATER, JSON.stringify(list.slice(0, 20))); }catch(e){} renderLater(); }
 function renderLater(){
@@ -2574,18 +2571,13 @@ function nativeGet(url){
   return H.get({url:url, headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36", "Accept-Language":"ko-KR,ko;q=0.9"}, responseType:"text"})
     .then(function(r){ if(r.status >= 400) throw new Error("HTTP " + r.status); return typeof r.data === "string" ? r.data : JSON.stringify(r.data || ""); });
 }
-function ytKey(){ try{ return (localStorage.getItem(YT_KEY) || "").trim(); }catch(e){ return ""; } }
 /* 결과: {title, text} / 실패: Error(사용자에게 보일 문장) */
 function fetchLink(k){
   var fail = function(msg){ return function(){ throw new Error(msg); }; };
   if(k.type === "youtube"){
-    var key = ytKey(), viaApi = key ? fetch("https://www.googleapis.com/youtube/v3/videos?part=snippet&id=" + k.id + "&key=" + encodeURIComponent(key))
-      .then(function(r){ return r.json(); }).then(function(j){ var sn = j && j.items && j.items[0] && j.items[0].snippet; if(!sn) throw new Error("api"); return {title:sn.title, text:sn.description || ""}; }) : Promise.reject(new Error("noKey"));
-    return viaApi.catch(function(){
-      if(!nativeApp) throw new Error(key ? "YouTube API 키로 영상을 읽지 못했습니다. 키 설정을 확인하거나 설명란을 복사해 붙여 넣어 주세요." : "웹에서는 설정에 YouTube API 키를 넣어야 영상 설명란을 읽을 수 있습니다.\n설명란을 복사해 아래에 붙여 넣어도 됩니다.");
-      return nativeGet("https://www.youtube.com/watch?v=" + k.id + "&hl=ko").then(function(h){ var r = ytFromHTML(h); if(!r) throw new Error("x"); return r; })
-        .catch(fail("영상 설명란을 찾지 못했습니다. 설명란을 복사해 아래에 붙여 넣어 주세요."));
-    });
+    if(!nativeApp) return Promise.reject(new Error("웹에서는 영상 설명란을 직접 읽을 수 없습니다.\n아래 'AI로 영상 속 레시피 분석'을 누르거나 설명란을 복사해 붙여 넣어 주세요."));
+    return nativeGet("https://www.youtube.com/watch?v=" + k.id + "&hl=ko").then(function(h){ var r = ytFromHTML(h); if(!r) throw new Error("x"); return r; })
+      .catch(fail("영상 설명란을 찾지 못했습니다. 'AI로 영상 속 레시피 분석'을 눌러 보세요."));
   }
   if(!nativeApp) return Promise.reject(new Error("웹에서는 브라우저 보안 제한으로 블로그 글을 직접 읽을 수 없습니다.\n글을 열어 본문을 복사한 뒤 아래에 붙여 넣어 주세요. (안드로이드 앱에서는 바로 가져옵니다)"));
   return nativeGet(k.url).then(function(h){ var r = blogFromHTML(h); if(!r || r.text.length < 20) throw new Error("x"); return r; })
@@ -2612,22 +2604,95 @@ function importLink(raw){
     .then(function(){ $("rFetch").disabled = false; });
 }
 $("rFetch").addEventListener("click", function(){ importLink($("rLink").value); });
+/* ── AI 영상 분석 (Firebase AI Logic · Gemini Developer API, Spark 무료 등급) ──
+   SDK를 올리지 않고 AI Logic 주소를 직접 부릅니다(SDK와 같은 주소·헤더). 사용량은 brewing-note 프로젝트의 무료 한도에서 차감됩니다. */
+var AI_MODEL = "gemini-3.5-flash-lite", AI_DAILY = 10, AI_USE = "coffeeLog.aiUse.v1";
+var RECIPE_PROMPT = "이 유튜브 영상(말, 자막, 화면, 설명란)에서 커피 추출 레시피를 찾아 JSON으로 추출해 주세요. 규칙: 1) 영상에 실제로 나온 값만 쓰고 추측하지 마세요. 알 수 없는 값은 null. 2) 무게는 g 단위 숫자, 온도는 섭씨 숫자, 시간은 'm:ss' 문자열. 3) 레시피가 여러 개면 첫 번째 핫 레시피. 4) steps의 각 단계: 시작 시각 at('m:ss'), 이번에 붓는 양 pour_g, 그 단계 끝의 누적 물 양 total_g, 뜸이면 is_bloom true, 짧은 설명 note. 5) 아이스 레시피면 ice_g에 얼음 g, 아니면 null. 6) roast는 약배전/중약배전/중배전/중강배전/강배전 중 하나 또는 null. 7) 레시피를 찾지 못하면 found false, 찾으면 true. 8) name은 영상 속 레시피 이름(없으면 영상 제목을 짧게).";
+var RECIPE_SCHEMA = {type:"OBJECT", properties:{
+  name:{type:"STRING", nullable:true}, dripper:{type:"STRING", nullable:true}, dose_g:{type:"NUMBER", nullable:true}, water_g:{type:"NUMBER", nullable:true},
+  temp_c:{type:"NUMBER", nullable:true}, total_time:{type:"STRING", nullable:true}, grind:{type:"STRING", nullable:true}, ice_g:{type:"NUMBER", nullable:true},
+  roast:{type:"STRING", nullable:true, description:"약배전, 중약배전, 중배전, 중강배전, 강배전 중 하나"},
+  steps:{type:"ARRAY", nullable:true, items:{type:"OBJECT", properties:{at:{type:"STRING", nullable:true}, pour_g:{type:"NUMBER", nullable:true}, total_g:{type:"NUMBER", nullable:true}, is_bloom:{type:"BOOLEAN", nullable:true}, note:{type:"STRING", nullable:true}}}},
+  found:{type:"BOOLEAN"}}, required:["found"]};
+/* AI JSON → 레시피 창 형식({name,…,steps:"줄바꿈 문자열"}). 레시피가 없으면 null */
+function aiToRecipe(j){
+  if(!j || typeof j !== "object" || j.found === false) return null;
+  var n = function(v, lo, hi){ v = typeof v === "string" ? parseFloat(v.replace(/[^\d.\-]/g, "")) : v; return typeof v === "number" && isFinite(v) && v > lo && v <= hi ? Math.round(v * 10) / 10 : ""; };
+  var t = function(v){ return v == null ? "" : normTime(String(v)); }, str = function(v){ return v == null ? "" : String(v).trim().slice(0, 80); };
+  var ROASTS = ["약배전","중약배전","중배전","중강배전","강배전"], k = 0, prev = 0, last = "", lines = [];
+  (Array.isArray(j.steps) ? j.steps : []).forEach(function(x){
+    if(!x) return;
+    var tot = n(x.total_g, 0, 2000), pour = n(x.pour_g, 0, 2000), at = t(x.at) || "0:00";
+    if(pour === "" && tot !== "") pour = Math.round((tot - prev) * 10) / 10 > 0 ? Math.round((tot - prev) * 10) / 10 : "";
+    if(tot === "" && pour !== "") tot = Math.round((prev + pour) * 10) / 10;
+    var bloom = x.is_bloom === true || x.is_bloom === "true";
+    var line = at + " " + (bloom ? "뜸" + (pour !== "" ? " " + pour + "g" : "") : (++k) + "차 푸어" + (pour !== "" ? " +" + pour + "g" : "") + (tot !== "" ? " (누적 " + tot + "g)" : ""));
+    if(x.note && String(x.note).trim()) line += " · " + str(x.note);
+    lines.push(line);
+    if(tot !== "") prev = last = tot;
+  });
+  var water = n(j.water_g, 0, 2000);
+  if(water === "" && last !== "") water = last;
+  var r = {name:str(j.name), dripper:str(j.dripper), dose:n(j.dose_g, 0, 200), water:water, temp:n(j.temp_c, 0, 100), grind:str(j.grind), time:t(j.total_time), ice:n(j.ice_g, 0, 1000), roast:ROASTS.indexOf(j.roast) >= 0 ? j.roast : "", steps:lines.join("\n")};
+  return r.dose === "" && r.water === "" && !lines.length ? null : r;
+}
+function aiUsage(){ try{ var u = JSON.parse(localStorage.getItem(AI_USE) || "{}"); return u.day === todayStr() ? u.n || 0 : 0; }catch(e){ return 0; } }
+function aiCount(){ try{ localStorage.setItem(AI_USE, JSON.stringify({day:todayStr(), n:aiUsage() + 1})); }catch(e){} }
+function aiAnalyze(k){
+  var body = {contents:[{role:"user", parts:[{fileData:{mimeType:"video/mp4", fileUri:"https://www.youtube.com/watch?v=" + k.id}}, {text:RECIPE_PROMPT}]}],
+    generationConfig:{responseMimeType:"application/json", responseSchema:RECIPE_SCHEMA, temperature:0}};
+  var tok = cloud.user && cloud.user.getIdToken ? Promise.resolve(cloud.user.getIdToken()).catch(function(){ return ""; }) : Promise.resolve("");
+  return tok.then(function(idt){
+    var h = {"Content-Type":"application/json", "x-goog-api-key":firebaseConfig.apiKey, "x-goog-api-client":"gl-js/ fire/brewing-note"};
+    if(idt) h.Authorization = "Firebase " + idt;
+    var ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(function(){ if(ctl) ctl.abort(); }, 120000);
+    return fetch("https://firebasevertexai.googleapis.com/v1beta/projects/" + firebaseConfig.projectId + "/models/" + AI_MODEL + ":generateContent", {method:"POST", headers:h, body:JSON.stringify(body), signal:ctl ? ctl.signal : undefined})
+      .then(function(res){ return res.text().then(function(tx){ clearTimeout(tm); return {status:res.status, text:tx}; }); }, function(e){ clearTimeout(tm); throw e; });
+  }).then(function(x){
+    var j = null; try{ j = JSON.parse(x.text); }catch(e){}
+    if(x.status !== 200){
+      var m = (j && j.error && j.error.message) || "", st = (j && j.error && j.error.status) || "";
+      console.warn("[AI 분석 오류]", x.status, st, m);
+      if(x.status === 429 || st === "RESOURCE_EXHAUSTED") throw new Error("오늘 AI 분석 무료 한도가 찼습니다. 내일 다시 시도하거나 설명란을 붙여 넣어 주세요.");
+      if(x.status === 403 && (st === "PERMISSION_DENIED" || /disabled|not been used|enable|permission/i.test(m))) throw new Error("AI 분석이 아직 켜져 있지 않습니다. (Firebase 콘솔 → AI Logic에서 Gemini Developer API 사용 설정 필요)");
+      if(x.status === 400 && /video|file|uri|youtube/i.test(m)) throw new Error("이 영상은 분석할 수 없습니다. 공개 영상인지 확인해 주세요.");
+      throw new Error("AI 분석에 실패했습니다. (오류 " + x.status + (m ? ": " + m.slice(0, 80) : "") + ")");
+    }
+    aiCount();
+    var parts = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts || [];
+    var out = null; try{ out = JSON.parse(parts.map(function(p){ return p.text || ""; }).join("")); }catch(e){}
+    return out;
+  });
+}
+function aiRecipe(raw){
+  var k = linkKind(raw);
+  if(!k || k.type !== "youtube"){ linkMsg("AI 분석은 유튜브 영상 주소에서만 쓸 수 있습니다.", true); return; }
+  if(navigator.onLine === false){ var L = laterList().filter(function(x){ return x.url !== k.url; }); setLater([{url:k.url, at:Date.now()}].concat(L)); linkMsg("오프라인이라 '나중에 가져오기'에 보관했습니다."); return; }
+  if(aiUsage() >= AI_DAILY){ linkMsg("AI 분석은 하루 " + AI_DAILY + "회까지 쓸 수 있습니다. 내일 다시 시도해 주세요.", true); return; }
+  $("rAi").disabled = $("rFetch").disabled = true; linkMsg("AI가 영상을 보는 중입니다… (10~60초)");
+  aiAnalyze(k).then(function(j){
+    var r = aiToRecipe(j);
+    if(!r){ linkMsg("영상에서 레시피를 찾지 못했습니다. 설명란이나 블로그 글을 붙여 넣어 주세요.", true); return; }
+    Object.keys(R_FIELDS).forEach(function(f){ $(R_FIELDS[f]).value = f === "temp" ? tempOut(r.temp) : r[f]; });
+    rSource = "AI 영상 분석";
+    var miss = ["name","dose","water","temp","steps"].filter(function(f){ return r[f] === ""; }).length;
+    $("rFound").textContent = "AI가 영상에서 찾은 값입니다. 영상과 다를 수 있으니 확인 후 저장해 주세요." + (miss ? " (빈 칸 " + miss + "개는 직접 채워 주세요)" : "");
+    $("rPreview").hidden = false; $("rFound").scrollIntoView({block:"center"});
+    linkMsg("분석을 마쳤습니다.");
+  }).catch(function(e){ linkMsg(e && e.name === "AbortError" ? "분석 시간이 너무 오래 걸려 멈췄습니다. 다시 시도해 주세요." : (e && e.message) || "AI 분석에 실패했습니다.", true); })
+    .then(function(){ $("rAi").disabled = $("rFetch").disabled = false; });
+}
+$("rAi").addEventListener("click", function(){ aiRecipe($("rLink").value); });
+$("rLink").addEventListener("input", function(){ var k = linkKind(this.value); $("rAi").hidden = !(k && k.type === "youtube"); });
 $("rLink").addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); importLink(this.value); } });
 $("laterList").addEventListener("click", function(e){
   var L = laterList(), b = e.target.closest("[data-later],[data-later-del]"); if(!b) return;
   if(b.dataset.laterDel != null){ L.splice(+b.dataset.laterDel, 1); setLater(L); return; }
   var x = L[+b.dataset.later]; if(!x) return;
-  $("rLink").value = x.url; importLink(x.url);
+  $("rLink").value = x.url; $("rAi").hidden = linkKind(x.url).type !== "youtube"; importLink(x.url);
 });
 renderLater();
-$("ytKeyIn").value = ytKey() ? "••••••••" : "";
-$("ytKeySave").addEventListener("click", function(){
-  var v = $("ytKeyIn").value.trim();
-  if(/^•+$/.test(v)) return;
-  try{ if(v) localStorage.setItem(YT_KEY, v); else localStorage.removeItem(YT_KEY); }catch(e){}
-  $("ytKeyIn").value = v ? "••••••••" : "";
-  toast(v ? "YouTube API 키를 저장했습니다." : "YouTube API 키를 지웠습니다.");
-});
+
 $("rSave").addEventListener("click", function(){
   var name = $("rName").value.trim();
   if(!name){ toast("레시피명을 입력해 주세요.", "error"); $("rName").focus(); return; }
