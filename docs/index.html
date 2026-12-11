@@ -785,8 +785,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--crema);box-
           <label class="switch"><input type="checkbox" id="setWake" aria-label="추출 중 화면 꺼짐 방지"><span class="track" aria-hidden="true"></span></label>
         </div>
         <div class="set-item">
-          <div class="set-text"><b>단계 3초 전 예고</b><small>가이드의 다음 푸어 3초 전에 짧은 소리·진동으로 미리 알립니다. (진동·소리 알림 설정을 따릅니다)</small></div>
-          <label class="switch"><input type="checkbox" id="setPreAlert" aria-label="단계 3초 전 예고"><span class="track" aria-hidden="true"></span></label>
+          <div class="set-text"><b>푸어 카운트다운 (3·2·1초)</b><small>가이드의 다음 푸어 3초·2초·1초 전에 짧은 소리·진동을 한 번씩, 총 3번 울립니다. (진동·소리 알림 설정을 따릅니다)</small></div>
+          <label class="switch"><input type="checkbox" id="setPreAlert" aria-label="푸어 카운트다운 3·2·1초"><span class="track" aria-hidden="true"></span></label>
         </div>
         <div class="set-item">
           <div class="set-text"><b>시작할 때 뜸 자동 기록</b><small>타이머를 시작하면 0:00 뜸을 랩 첫 줄에 자동으로 남깁니다. 이후 '랩 기록'은 푸어를 시작한 시점입니다.</small></div>
@@ -1066,7 +1066,7 @@ function stepAlert(){
   if(settings.vibrate) buzz();
   if(settings.sound) beep();
 }
-/* 단계 3초 전 예고: 본 알림보다 짧고 낮은 소리·짧은 진동 */
+/* 푸어 3·2·1초 카운트다운 예고: 본 알림보다 짧고 낮은 소리·짧은 진동 */
 function preAlert(){
   if(settings.preAlert === false) return;
   try{
@@ -1402,10 +1402,10 @@ function renderClock(){
     if(at <= s) now = i;
     else if(ni < 0) ni = i;
   });
-  /* 다음 단계 3초 전 예고 (화면 복귀 등으로 이미 지난 단계는 울리지 않음) */
+  /* 다음 단계 3초·2초·1초 전 카운트다운 예고 (각 1번씩. 화면 복귀 등으로 이미 지난 초는 다시 울리지 않음) */
   if(timer.running && ni >= 0){
-    var rem = toSec(guideSteps[ni][0]) - s;
-    if(rem > 0 && rem <= 3 && preIdx !== ni){ preIdx = ni; preAlert(); }
+    var rem = toSec(guideSteps[ni][0]) - s, c = Math.ceil(rem), key = ni + ":" + c;
+    if(rem > 0 && c >= 1 && c <= 3 && preIdx !== key){ preIdx = key; preAlert(); }
   }
   /* 가이드 단계 시점에 진동·소리 알림 (0:00 단계와 일시정지 후 재개 시점은 제외) */
   if(timer.running){
