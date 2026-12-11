@@ -682,6 +682,10 @@ button.stat-row{cursor:pointer}
       <button type="button" class="icon-btn" id="bCancel">취소</button>
     </div>
     <div class="card fold" id="bagBox">
+      <div class="row-btns" id="bagScanRow" style="margin:14px 15px 0" hidden>
+        <button type="button" class="btn accent" id="bagScan">봉투 스캔 (카메라)</button>
+      </div>
+      <p class="hint" id="bagScanMsg" style="margin:6px 18px 0" aria-live="polite" hidden></p>
       <button type="button" class="fold-btn" id="bagBtn" aria-expanded="false" aria-controls="bagWrap">봉투 문구로 자동 채우기</button>
       <div class="reveal" id="bagWrap"><div><div class="inner">
         <div class="field"><label for="bagText">봉투에 적힌 글을 붙여 넣으세요</label><textarea id="bagText" placeholder="예: 에티오피아 예가체프 / 워시드 / 중약배전 / 로스팅 2026.12.01 / 컵노트: 복숭아, 자스민"></textarea></div>
@@ -2363,6 +2367,31 @@ $("bagRun").addEventListener("click", function(){
   var text = $("bagText").value;
   if(!text.trim()){ $("bagMsg").textContent = "봉투에 적힌 글을 먼저 붙여 넣어 주세요."; $("bagText").focus(); return; }
   applyBagResult(parseBag(text));
+});
+/* 안드로이드 전용 봉투 스캔: 카메라로 찍고 기기 안에서 글자를 읽습니다(사진은 저장·전송하지 않고 바로 지워집니다) */
+var bagScanPlugin = (function(){ try{ return nativeApp && window.Capacitor.Plugins && window.Capacitor.Plugins.BagScan || null; }catch(e){ return null; } })();
+if(bagScanPlugin) $("bagScanRow").hidden = false;
+function bagScanSay(t){ var el = $("bagScanMsg"); el.textContent = t || ""; el.hidden = !t; }
+$("bagScan").addEventListener("click", function(){
+  if(!bagScanPlugin) return;
+  var btn = this;
+  btn.disabled = true;
+  bagScanSay("카메라로 원두 봉투를 찍어 주세요…");
+  Promise.resolve(bagScanPlugin.scanBag()).then(function(res){
+    res = res || {};
+    if(res.cancelled){ bagScanSay(""); return; }
+    var text = String(res.text || "").trim();
+    if(!text){ bagScanSay("글자를 읽지 못했어요. 밝은 곳에서 글자가 또렷하게 보이도록 다시 찍어 주세요."); return; }
+    $("bagText").value = text;
+    bagScanSay("글자를 읽는 중…");
+    var n = applyBagResult(parseBag(text));
+    bagScanSay(n ? "" : "글자는 읽었지만 항목을 찾지 못했어요. 아래 '봉투 문구로 자동 채우기'에서 읽은 글을 확인하고 직접 고쳐 주세요.");
+  }).catch(function(err){
+    var m = String((err && (err.message || err.errorMessage)) || err || "");
+    if(/denied|permission|권한/i.test(m)) bagScanSay("카메라 권한이 필요해요. 휴대폰 설정 > 앱 > 브루잉 노트 > 권한에서 카메라를 허용해 주세요.");
+    else if(/cancel/i.test(m)) bagScanSay("");
+    else bagScanSay("봉투를 읽지 못했어요. 다시 시도하거나 글을 직접 붙여 넣어 주세요.");
+  }).then(function(){ btn.disabled = false; });
 });
 $("bagClear").addEventListener("click", function(){ $("bagText").value = ""; $("bagMsg").textContent = ""; $("bagText").focus(); });
 
