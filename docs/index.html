@@ -137,6 +137,16 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--crema);box-
 .bloom-off{font-size:13px;color:var(--sub)}
 .lap.bloom{border-color:var(--crema);background:var(--crema-soft)}
 .lap .mark-bloom{border:0;background:none;color:var(--crema-deep);font-size:12px;font-weight:600;padding:2px 6px;cursor:pointer;text-decoration:underline}
+.best-start{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--crema-soft)}
+.bs-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--crema-deep)}
+.bs-head span{flex:1}
+.bs-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bs-chips[hidden]{display:none}
+.bs-chips .mini{max-width:100%}
+.best-hint{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--crema-soft);font-size:12.5px;color:var(--sub)}
+.best-hint[hidden]{display:none}
+.best-hint b{color:var(--crema-deep)}
+.best-hint .btn{min-height:34px;padding:0 12px;font-size:13px}
 .laps{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;max-height:128px;overflow-y:auto}
 .laps:empty{display:none}
 .tag{font-size:12px;padding:2px 9px;border-radius:7px;background:var(--bg);border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -549,10 +559,14 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--crema);box-
     </div>
 
     <form id="form" autocomplete="off" novalidate class="view">
+      <div class="best-start" id="bestStart" hidden>
+        <div class="bs-head"><span>최근 베스트로 시작</span><button type="button" class="icon-btn" id="bestFold" aria-expanded="true">접기</button></div>
+        <div class="bs-chips" id="bestChips"></div>
+      </div>
       <div class="card">
         <h2>원두 · 장비</h2>
         <div class="grid">
-          <div class="field full"><label for="bean">원두 이름</label><input type="text" id="bean" placeholder="예: 에티오피아 예가체프"><div class="recent" data-for="bean"></div></div>
+          <div class="field full"><label for="bean">원두 이름</label><input type="text" id="bean" placeholder="예: 에티오피아 예가체프"><div class="recent" data-for="bean"></div><div class="best-hint" id="bestHint" hidden></div></div>
           <div class="full bean-opts">
             <div class="field"><span class="label">싱글 / 블렌드</span><div class="opts" data-opt="blend" role="group" aria-label="싱글 또는 블렌드"></div></div>
             <div class="field"><span class="label">배전도</span><div class="opts" data-opt="roast" role="group" aria-label="배전도"></div></div>
@@ -1836,7 +1850,7 @@ function fillForm(r, opts){
   renderFlavors(); renderLaps(); renderRecent();
   bloom = {manual:false, skip:false, prev:num(opts.bloomG) || ""};
   setGuide(opts.guide || null);
-  renderBloom();
+  renderBloom(); renderBestStart(); renderBestHint();
   setFold($("noteBtn"), $("noteWrap"), false); updateNotes();
   $("editing").hidden = !editingId;
   $("saveBtn").textContent = editingId ? "수정 저장" : "기록 저장";
@@ -2030,6 +2044,7 @@ function renderHistory(){
   var msg = !records.length ? "아직 기록이 없습니다.<br>첫 번째 커피를 기록해 보세요." :
     ($("bestOnly").checked ? "조건에 맞는 베스트 기록이 없습니다.<br>원두 이름과 별점이 있는 기록만 표시됩니다." : "검색 결과가 없습니다.");
   $("list").innerHTML = list.length ? list.map(itemHTML).join("") : '<div class="empty">'+msg+"</div>";
+  renderBestStart();
 }
 $("search").addEventListener("input", renderHistory);
 $("sort").addEventListener("change", renderHistory);
@@ -2067,16 +2082,77 @@ $("list").addEventListener("click", function(e){
   confirmDiscard().then(function(ok){
     if(!ok) return;
     if(act.dataset.act === "edit") fillForm(r, {editingId:r.id});
-    else{
+    else rebrew(r);
+    showView("record");
+  });
+});
+/* 기록 r로 '다시 내리기': 값 복사 + 지난 랩을 가이드로(+g 증분 표기) + 지난 뜸 g 이어받기 */
+function rebrew(r){
+  {
       var copy = Object.assign(addSenses(Object.assign({}, r), {}), {date:todayStr(), rating:0, memo:"", flavors:[], laps:[]});
       var tip = "지난 추출: " + (r.time || "시간 미기록") + (r.rating ? " · " + r.rating.toFixed(1) + "점" : "") + (r.memo ? "\n" + r.memo : "");
       var names = lapNames(r.laps), st = brewStats(r.laps);
       var steps = r.laps.map(function(l,i){ return [l.t, (l.b ? "뜸" : names[i] + " 푸어") + (l.g ? " · " + (l.b ? "" : "+") + l.g + "g" : "")]; });
       fillForm(copy, {guide:{title:"이전 기록 참고 · " + (r.bean || "이름 없는 원두"), steps:steps, tip:tip, target:r.time}, bloomG:st.bloom ? st.bloomG : ""});
       dirty = true;
-    }
-    showView("record");
+  }
+}
+/* 원두별 최고 기록(별점 최고, 동점이면 최신) → 별점·최신순 limit개 */
+function bestByBean(list, limit){
+  var m = new Map();
+  (list || []).forEach(function(r){
+    var k = beanKey(String(r.bean || ""));
+    if(!k || !(r.rating > 0)) return;
+    var c = m.get(k);
+    if(!c || r.rating > c.rating || (r.rating === c.rating && byNewest(r, c) < 0)) m.set(k, r);
   });
+  return Array.from(m.values()).sort(function(a, b){ return b.rating - a.rating || byNewest(a, b); }).slice(0, limit);
+}
+var BEST_FOLD = "coffeeLog.bestFold.v1";
+function renderBestStart(){
+  var list = editingId ? [] : bestByBean(records, 3), folded = false;
+  try{ folded = localStorage.getItem(BEST_FOLD) === "1"; }catch(e){}
+  $("bestStart").hidden = !list.length;
+  $("bestChips").innerHTML = list.map(function(r){ return '<button type="button" class="mini" data-best="'+esc(r.id)+'">'+esc(r.bean)+" · "+r.rating.toFixed(1)+"점</button>"; }).join("");
+  $("bestChips").hidden = folded;
+  $("bestFold").textContent = folded ? "펼치기" : "접기"; $("bestFold").setAttribute("aria-expanded", String(!folded));
+}
+$("bestFold").addEventListener("click", function(){
+  var f = !$("bestChips").hidden;
+  try{ localStorage.setItem(BEST_FOLD, f ? "1" : "0"); }catch(e){}
+  renderBestStart();
+});
+$("bestChips").addEventListener("click", function(e){
+  var b = e.target.closest("[data-best]"); if(!b) return;
+  var r = records.find(function(x){ return x.id === b.dataset.best; }); if(!r) return;
+  confirmDiscard().then(function(ok){
+    if(!ok) return;
+    rebrew(r); window.scrollTo(0, 0);
+    toast("지난 최고 기록으로 채웠습니다.");
+  });
+});
+/* 원두 이름을 입력하면 그 원두의 최고 기록을 제안(자동 적용하지 않음) */
+var hintTimer = null, hintRec = null;
+function renderBestHint(){
+  var k = beanKey($("bean").value);
+  hintRec = !editingId && k ? bestByBean(records.filter(function(r){ return beanKey(String(r.bean || "")) === k; }), 1)[0] || null : null;
+  if(!hintRec){ $("bestHint").hidden = true; return; }
+  var r = hintRec, parts = [r.dose !== "" ? r.dose + "g" : "", r.water !== "" ? r.water + "g" : "", r.temp !== "" ? tempText(r.temp) : ""].filter(Boolean);
+  $("bestHint").innerHTML = '<span>지난 최고 <b>' + r.rating.toFixed(1) + "점</b>" + (parts.length ? " · " + esc(parts.join(" / ")) : "") + (r.dripper ? " · " + esc(r.dripper) : "") + '</span><button type="button" class="btn" id="bestApply">적용</button>';
+  $("bestHint").hidden = false;
+}
+$("bean").addEventListener("input", function(){ clearTimeout(hintTimer); hintTimer = setTimeout(renderBestHint, 300); });
+$("bean").addEventListener("change", renderBestHint);
+$("bestHint").addEventListener("click", function(e){
+  if(!e.target.closest("#bestApply") || !hintRec) return;
+  var r = hintRec;
+  ["dose","water","grind","dripper","grinder"].forEach(function(f){ if(r[f] !== "" && r[f] != null) $(f).value = r[f]; });
+  if(r.temp !== "") $("temp").value = tempOut(r.temp);
+  autoWater = false; updateRatio(); syncChips();
+  var st = brewStats(r.laps); bloom.prev = st.bloom ? num(st.bloomG) || "" : "";
+  if(!bloom.manual) renderBloom();
+  dirty = true; $("bestHint").hidden = true;
+  toast("지난 최고 기록의 추출 값을 적용했습니다.");
 });
 
 /* ───────── 추천 레시피 ───────── */
