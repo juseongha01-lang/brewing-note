@@ -2930,12 +2930,13 @@ function reconcile(user, Rm, Rw, N, B){
 }
 function cloudError(e){
   var code = (e && e.code) || "", msg = (e && e.message) || "";
+  try{ console.warn("[동기화 오류]", code || (e && e.name) || "", msg); }catch(x){}
   if(!cloud.user) return;
   if(msg === "damaged"){ setCloudState("error"); toast("저장된 기록을 읽지 못해 클라우드 동기화를 멈췄습니다. CSV 백업으로 복원해 주세요.", "error"); return; }
   if(/unavailable|deadline-exceeded/.test(code) || /offline/i.test(msg)){ setCloudState("offline"); return; }
   setCloudState("error");
   toast(code === "permission-denied" ? "클라우드 접근이 거부되었습니다. Firestore 보안 규칙을 확인해 주세요."
-    : "클라우드 동기화에 실패했습니다. 기록은 이 기기에 안전하게 저장돼 있습니다.", "error");
+    : "클라우드 동기화에 실패했습니다. 기록은 이 기기에 안전하게 저장돼 있습니다. (오류: " + String(code || (e && e.name) || "알 수 없음") + (msg ? " · " + String(msg).slice(0, 120) : "") + ")", "error");
 }
 function stopListen(){ clearTimeout(cloud.retry); cloud.retry = null; cloud.live = false; if(cloud.unsub){ try{ cloud.unsub(); }catch(e){} cloud.unsub = null; } }
 /* 처음 한 번: 클라우드 컬렉션이 비어 있으면 예전 방식 문서를 읽어 병합한 뒤 전부 올립니다(예전 문서는 지우지 않음) */
