@@ -4,7 +4,7 @@
      사용자가 [지금 적용]을 누르면 새로고침, 누르지 않아도 다음에 열 때 새 버전이 열립니다.
    - 그래서 index.html만 교체해 배포해도 업데이트가 전달됩니다. 이 파일(sw.js)을 바꿀 때만 CACHE 버전을 올립니다.
    - Firebase SDK(vendor/)와 아이콘은 버전별 고정 파일이라 저장된 사본만 씁니다. */
-const CACHE = 'brewing-note-v5';
+const CACHE = 'brewing-note-v6';
 const PREFIX = 'brewing-note-';
 const SHELL = ['./', './index.html', './manifest.json', './privacy.html'];
 const VENDOR = ['./vendor/firebase/10.14.1/firebase-app.js', './vendor/firebase/10.14.1/firebase-auth.js', './vendor/firebase/10.14.1/firebase-firestore.js'];

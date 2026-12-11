@@ -2700,6 +2700,12 @@ try{ cloud.lastSync = +localStorage.getItem(LAST_SYNC) || 0; }catch(e){}
    import()는 Chrome 63+, Safari 11.1+, Firefox 67+, 안드로이드 최신 WebView에서 지원됩니다. */
 var dynImport = function(u){ return import(u); };
 
+/* 같은 이름의 원두가 여러 개면 가장 최근 것 하나만 남깁니다 (병합 결과 정리용) */
+function dedupeBeans(list){
+  var best = new Map(), k = function(b){ return beanKey(String(b.bean || "")); }, at = function(b){ return {date:String(b.date || ""), id:String(b.rev || b.id || "")}; };
+  list.forEach(function(b){ if(!b || !b.bean) return; var c = best.get(k(b)); if(!c || byNewest(at(b), at(c)) < 0) best.set(k(b), b); });
+  return list.filter(function(b){ return b && b.bean && best.get(k(b)) === b; });
+}
 /* ── 병합 엔진 (순수 함수: 저장소·네트워크를 건드리지 않음) ── */
 /* SYNC-ENGINE-START */
 function J(v){ return JSON.stringify(v); }
