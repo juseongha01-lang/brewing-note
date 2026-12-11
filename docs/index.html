@@ -2653,6 +2653,7 @@ function aiAnalyze(k){
     if(x.status !== 200){
       var m = (j && j.error && j.error.message) || "", st = (j && j.error && j.error.status) || "";
       console.warn("[AI 분석 오류]", x.status, st, m);
+      if(x.status === 503 || /overload|unavailable|try again later/i.test(m)) throw new Error("지금 AI 서버가 붐빕니다. 잠시 후 다시 눌러 주세요. (오늘 사용 횟수에는 포함되지 않습니다)");
       if(x.status === 429 || st === "RESOURCE_EXHAUSTED") throw new Error("오늘 AI 분석 무료 한도가 찼습니다. 내일 다시 시도하거나 설명란을 붙여 넣어 주세요.");
       if(x.status === 403 && (st === "PERMISSION_DENIED" || /disabled|not been used|enable|permission/i.test(m))) throw new Error("AI 분석이 아직 켜져 있지 않습니다. (Firebase 콘솔 → AI Logic에서 Gemini Developer API 사용 설정 필요)");
       if(x.status === 400 && /video|file|uri|youtube/i.test(m)) throw new Error("이 영상은 분석할 수 없습니다. 공개 영상인지 확인해 주세요.");

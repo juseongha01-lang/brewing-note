@@ -99,7 +99,8 @@
   - SDK 12로 올리지 않고 SDK와 같은 주소·헤더로 직접 호출(firebasevertexai.googleapis.com/v1beta/projects/brewing-note/models/{모델}:generateContent) → 동기화 SDK는 그대로
   - 기기당 하루 10회(성공한 분석만 집계), 오프라인이면 '나중에 가져오기', 403·429·영상 오류 안내 문구
   - 사용량은 brewing-note 프로젝트 무료 한도에서 차감(제미나이 래퍼용 유료 프로젝트와 무관, 같은 결제 계정에 연결하지 말 것)
-- [ ] 사용자 작업: Firebase 콘솔 → AI Logic → Gemini Developer API 사용 설정(현재 실제 호출 403 PERMISSION_DENIED 확인)
+- [x] 사용자 작업: Firebase 콘솔 → AI Logic → Gemini Developer API 사용 설정 (2026-12-12 완료, AI Monitoring 끔)
+- [x] 실제 시험: 영어 V60 영상(1oB1oDrDkHM) 24초, 설명란 정답과 원두·물·단계 시각·누적량 모두 일치(분쇄도 medium-fine만 누락). 한국어 영상 22초 분석됨(정답 미확인). 429 overloaded(서버 혼잡)가 한 번 나와 안내 문구 분리
 - [ ] 설정 후 실제 영상(한국어 말로만 설명하는 영상 포함) 분석 품질 시험, 모델(현재 gemini-3.5-flash-lite) 조정
 - [ ] 출시 전: App Check(웹 reCAPTCHA, 안드로이드 Play Integrity)로 남용 방지
 - 협업 메모: 같은 명세로 제미나이 Flash·Pro에 프롬프트·스키마·변환 함수를 맡김 → 둘 다 프롬프트·스키마는 쓸 만했고 변환 함수는 요구 6개 중 대부분 누락(출력 형식도 무시). 프롬프트는 Flash 안 채택, 함수는 클로드 작성
