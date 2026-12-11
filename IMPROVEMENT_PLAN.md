@@ -103,8 +103,8 @@
 - [x] 실제 시험: 영어 V60 영상(1oB1oDrDkHM) 24초, 설명란 정답과 원두·물·단계 시각·누적량 모두 일치(분쇄도 medium-fine만 누락). 한국어 영상 22초 분석됨(정답 미확인). 429 overloaded(서버 혼잡)가 한 번 나와 안내 문구 분리
 - [ ] 설정 후 실제 영상(한국어 말로만 설명하는 영상 포함) 분석 품질 시험, 모델(현재 gemini-3.5-flash-lite) 조정
 - [x] App Check 구현(2026-12-12): reCAPTCHA 클래식은 콘솔에서 등록 불가 → Fraud Defense(reCAPTCHA Enterprise, 월 1만 건 무료) 키 brewing-note-web(도메인 juseongha01-lang.github.io, localhost) 만들어 Firebase 웹 앱에 등록. AI 분석 때만 SDK를 불러 토큰 첨부, 실제 요청 성공 확인. 안드로이드도 웹뷰(localhost)라 같은 키 사용, Play 출시 때 Play Integrity로 교체
-- [ ] App Check '적용(시행)' 켜기: 배포 후 콘솔에서 확인된 요청 비율 확인 뒤 사용자가 켬
-- [ ] **마감 2027-01-21**: 이날부터 AI Logic에 App Check가 자동 시행됨 → 그 전에 App Check(웹 reCAPTCHA, 안드로이드 Play Integrity) 구현 필수, 안 하면 AI 분석 중단. (2026-12-12 시험 중 적용이 켜져 401이 났고, 적용 해제 후 약 10분 뒤 복구)
+- [x] App Check '적용(시행)' 켜기: 배포 후 콘솔에서 확인된 요청 비율 확인 뒤 사용자가 켬 → 2026-12-12 완료(콘솔 상태: 기본 보호 적용, 재생 보호 모니터링만)
+- [x] **마감 2027-01-21**: 이날부터 AI Logic에 App Check가 자동 시행됨 → 그 전에 App Check(웹 reCAPTCHA, 안드로이드 Play Integrity) 구현 필수, 안 하면 AI 분석 중단. (2026-12-12 시험 중 적용이 켜져 401이 났고, 적용 해제 후 약 10분 뒤 복구) → 2026-12-12 구현·적용 완료로 마감 전 대응 끝(안드로이드 Play Integrity 교체는 Play 출시 때)
 - [x] 말로만 설명하는 영상 시험: Hoffmann Ultimate V60(AI4ynXzkSQo) → 30g/500g, 뜸 60g, 0:45 누적 300g, 1:15 누적 500g 모두 정답 일치. 온도·총 시간은 빈칸(영상에 숫자로 안 나옴)
 - 협업 메모: 같은 명세로 제미나이 Flash·Pro에 프롬프트·스키마·변환 함수를 맡김 → 둘 다 프롬프트·스키마는 쓸 만했고 변환 함수는 요구 6개 중 대부분 누락(출력 형식도 무시). 프롬프트는 Flash 안 채택, 함수는 클로드 작성
 
