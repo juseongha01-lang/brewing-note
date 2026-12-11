@@ -3,3 +3,6 @@
 key.properties
 keystore.properties
 node_modules/
+.env
+.claude/settings.local.json
+CLAUDE.md
