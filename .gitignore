@@ -8,3 +8,6 @@ node_modules/
 CLAUDE.md
 # 개인 기록 백업 CSV는 공개 저장소에 올리지 않음 (C:\brewing-note\backups 에 보관)
 coffee-log-backup*.csv
+
+# Firebase 안드로이드 설정(API 키·OAuth 클라이언트 ID 포함): 공개 저장소에 올리지 않음. 백업은 C:\brewing-note\backups
+android/app/google-services.json
