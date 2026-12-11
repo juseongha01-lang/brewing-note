@@ -147,7 +147,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--crema);box-
 .best-hint[hidden]{display:none}
 .best-hint b{color:var(--crema-deep)}
 .best-hint .btn{min-height:34px;padding:0 12px;font-size:13px}
-.stat-period{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.stat-period{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .stat-period button{min-height:38px;border:0;border-radius:9px;background:none;font-weight:600;color:var(--sub)}
 .stat-period button[aria-pressed="true"]{background:var(--crema-soft);color:var(--crema-deep)}
 .stat-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
@@ -161,6 +161,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--crema);box-
 .stat-chart .line{fill:none;stroke:var(--crema-deep);stroke-width:2;stroke-linejoin:round}
 .stat-chart .pt{fill:var(--crema-deep)}
 .stat-chart text{font-size:10px;fill:var(--sub)}
+.stat-chart text.val{fill:var(--crema-deep);font-weight:700}
 .stat-chart .grid{stroke:var(--line);stroke-width:1}
 .stat-legend{display:flex;gap:14px;margin-top:6px;font-size:12px;color:var(--sub)}
 .stat-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--crema);opacity:.55}
@@ -703,7 +704,7 @@ button.stat-row{cursor:pointer}
 
   <!-- 추천 레시피 -->
   <section class="view" id="view-stats" hidden>
-    <div class="stat-period" role="group" aria-label="기간"><button type="button" data-period="30">30일</button><button type="button" data-period="90">90일</button><button type="button" data-period="all">전체</button></div>
+    <div class="stat-period" role="group" aria-label="기간"><button type="button" data-period="7">7일</button><button type="button" data-period="30">30일</button><button type="button" data-period="90">90일</button><button type="button" data-period="all">전체</button></div>
     <div id="statsBody"></div>
   </section>
 
@@ -2159,6 +2160,13 @@ function statsOf(list, days, today){
   var mm = {};
   L.forEach(function(r){ var k = r.date.slice(0, 7), o = mm[k] || (mm[k] = {month:k, n:0, sum:0, rn:0}); o.n++; if(r.rating > 0){ o.sum += r.rating; o.rn++; } });
   var months = Object.keys(mm).sort().slice(-12).map(function(k){ var o = mm[k]; return {month:k, n:o.n, avg:o.rn ? Math.round(o.sum / o.rn * 10) / 10 : null}; });
+  /* 7일·30일은 날짜별(기록 없는 날도 0으로 채움) */
+  var daily = [];
+  if(days !== "all" && +days <= 31){
+    var dm = {};
+    L.forEach(function(r){ var o = dm[r.date] || (dm[r.date] = {n:0, sum:0, rn:0}); o.n++; if(r.rating > 0){ o.sum += r.rating; o.rn++; } });
+    for(var i = +days - 1; i >= 0; i--){ var dk = dayShift(today, -i), d = dm[dk]; daily.push({day:dk, n:d ? d.n : 0, avg:d && d.rn ? Math.round(d.sum / d.rn * 10) / 10 : null}); }
+  }
   var cm = {};
   rated.slice().sort(byNewest).forEach(function(r){
     if(!r.grinder || !r.dripper) return;
@@ -2171,7 +2179,7 @@ function statsOf(list, days, today){
   var bg = bl.filter(function(x){ return x.bloomG !== ""; }).map(function(x){ return +x.bloomG; }), bs = bl.filter(function(x){ return x.bloomSec !== null; }).map(function(x){ return x.bloomSec; });
   var r1 = function(v){ return v === null ? null : Math.round(v * 10) / 10; };
   return {count:L.length, ratedN:rated.length, avgRating:r1(avg(rated.map(function(r){ return r.rating; }))),
-    ratio:modeOf(ratios), temp:modeOf(temps), months:months, combos:combos, beans:bestByBean(L, 5),
+    ratio:modeOf(ratios), temp:modeOf(temps), months:months, daily:daily, combos:combos, beans:bestByBean(L, 5),
     bloom:{n:bl.length, g:r1(avg(bg)), sec:r1(avg(bs)), pours:r1(avg(bl.map(function(x){ return x.pours; })))}};
 }
 var statPeriod = "30";
@@ -2179,13 +2187,14 @@ try{ statPeriod = localStorage.getItem("coffeeLog.statPeriod.v1") || "30"; }catc
 function chartSVG(months){
   var W = 320, H = 150, P = {l:24, r:24, t:10, b:22}, w = W - P.l - P.r, h = H - P.t - P.b, n = months.length;
   var maxN = Math.max.apply(null, months.map(function(m){ return m.n; }).concat([1])), bw = w / n;
-  var out = '<svg class="stat-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="월별 추출 수와 평균 별점">';
+  var out = '<svg class="stat-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="추출 수와 평균 별점">';
   [0, .5, 1].forEach(function(f){ var y = P.t + h * (1 - f); out += '<line class="grid" x1="' + P.l + '" x2="' + (W - P.r) + '" y1="' + y + '" y2="' + y + '"/><text x="' + (P.l - 4) + '" y="' + (y + 3) + '" text-anchor="end">' + Math.round(maxN * f) + '</text><text x="' + (W - P.r + 4) + '" y="' + (y + 3) + '">' + (5 * f) + "</text>"; });
   var pts = [];
   months.forEach(function(m, i){
     var x = P.l + bw * i, bh = h * m.n / maxN;
-    out += '<rect class="bar" x="' + (x + bw * .2).toFixed(1) + '" y="' + (P.t + h - bh).toFixed(1) + '" width="' + (bw * .6).toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="2"><title>' + m.month + " · " + m.n + "회" + (m.avg !== null ? " · 평균 " + m.avg + "점" : "") + "</title></rect>";
-    if(n <= 12) out += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + (+m.month.slice(5)) + "월</text>";
+    out += '<rect class="bar" x="' + (x + bw * .2).toFixed(1) + '" y="' + (P.t + h - bh).toFixed(1) + '" width="' + (bw * .6).toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="2"><title>' + m.key + " · " + m.n + "회" + (m.avg !== null ? " · 평균 " + m.avg + "점" : "") + "</title></rect>";
+    if(m.label) out += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + m.label + "</text>";
+    if(n <= 7 && m.n) out += '<text class="val" x="' + (x + bw / 2).toFixed(1) + '" y="' + (P.t + h - bh - 3).toFixed(1) + '" text-anchor="middle">' + m.n + "</text>";
     if(m.avg !== null) pts.push([x + bw / 2, P.t + h * (1 - m.avg / 5)]);
   });
   if(pts.length > 1) out += '<polyline class="line" points="' + pts.map(function(p){ return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") + '"/>';
@@ -2199,7 +2208,10 @@ function renderStats(){
   var tile = function(label, v){ return '<div class="stat-tile"><small>' + label + "</small><b>" + v + "</b></div>"; };
   var h = '<div class="stat-tiles">' + tile("추출 수", S.count + "회") + tile("평균 별점", S.avgRating !== null ? S.avgRating.toFixed(1) : "-") +
     tile("자주 쓴 비율", S.ratio ? "1 : " + S.ratio : "-") + tile("자주 쓴 온도", S.temp ? tempText(+S.temp) : "-") + "</div>";
-  h += '<div class="card stat-card"><h2>월별 추출 수 · 평균 별점</h2>' + chartSVG(S.months) + '<div class="stat-legend"><span><i></i>추출 수(왼쪽)</span><span><i class="l"></i>평균 별점(오른쪽)</span></div></div>';
+  var md = function(k){ return (+k.slice(5, 7)) + "/" + (+k.slice(8)); }, nd = S.daily.length;
+  var series = nd ? S.daily.map(function(d, i){ return {key:d.day, n:d.n, avg:d.avg, label:(nd <= 7 || (nd - 1 - i) % 5 === 0) ? md(d.day) : ""}; })
+    : S.months.map(function(m){ return {key:m.month, n:m.n, avg:m.avg, label:S.months.length <= 12 ? (+m.month.slice(5)) + "월" : ""}; });
+  h += '<div class="card stat-card"><h2>' + (nd ? "일자별" : "월별") + ' 추출 수 · 평균 별점</h2>' + chartSVG(series) + '<div class="stat-legend"><span><i></i>추출 수(왼쪽)</span><span><i class="l"></i>평균 별점(오른쪽)</span></div></div>';
   h += '<div class="card stat-card"><h2>원두별 최고 기록</h2>' + (S.beans.length ? '<div class="stat-rows">' + S.beans.map(function(r){
     return '<button type="button" class="stat-row" data-rebrew="' + esc(r.id) + '"><span class="nm">' + esc(r.bean) + '</span><span class="sub">' + esc([r.dose !== "" ? r.dose + "g" : "", r.water !== "" ? r.water + "g" : ""].filter(Boolean).join("/")) + '</span><span class="v">' + r.rating.toFixed(1) + "점</span></button>"; }).join("") + '</div><p class="stat-note">누르면 그 기록으로 다시 내립니다.</p>' : '<p class="stat-note">별점을 남긴 기록이 없습니다.</p>') + "</div>";
   h += '<div class="card stat-card"><h2>그라인더 × 드리퍼 조합</h2>' + (S.combos.length ? '<div class="stat-rows">' + S.combos.map(function(c){
