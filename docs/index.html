@@ -776,6 +776,7 @@ button.stat-row{cursor:pointer}
         <div class="row-btns"><button type="button" class="btn" id="rCancel" hidden>취소</button><button type="button" class="btn primary" id="rSave">레시피 저장</button></div>
       </div>
     </div>
+    <div class="filters" id="modeFilters" role="group" aria-label="핫/아이스 필터"></div>
     <div class="filters" id="filters"></div>
     <div class="list" id="presetList"></div>
   </section>
@@ -1022,7 +1023,43 @@ var PRESETS = [
   {roast:"약배전", name:"에이프릴 브루어 2-Pour 정석 레시피", source:"April", dripper:"에이프릴 브루어", grind:"중굵은 분쇄", temp:92, dose:12, water:200, time:"2:15",
    steps:[["0:00","100g (중앙 30g + 원형 70g)"],["0:35","200g (중앙 30g + 원형 70g)"],["2:15","종료"]], tip:""},
   {roast:"약~중약배전", name:"타임모어 B75 하이-클래리티 3-Pour", source:"깔끔한 컵 중심", dripper:"타임모어 B75", grind:"중세분쇄", temp:93, dose:15, water:240, time:"2:10",
-   steps:[["0:00","50g 뜸"],["0:35","150g"],["1:10","240g"]], tip:"빠른 물빠짐을 고려해 10초 내 짧고 경쾌하게 푸어."}
+   steps:[["0:00","50g 뜸"],["0:35","150g"],["1:10","240g"]], tip:"빠른 물빠짐을 고려해 10초 내 짧고 경쾌하게 푸어."},
+
+  /* ───── 아이스 레시피: 온수(water)를 내려 서버의 얼음(ice) 위로 급냉. 총 용량 = water + ice ───── */
+  {roast:"약~중약배전", name:"V60 일본식 급냉 아이스 클래식", source:"플래시 브루 · 총 300g(1:15)", dripper:V60, grind:"중세분쇄 (핫 V60보다 약간 곱게)", temp:94, dose:20, water:180, ice:120, mode:"ice", time:"2:30",
+   steps:[["0:00","40g 뜸 + 가벼운 스월링"],["0:40","100g"],["1:10","140g"],["1:40","180g"],["2:30","추출 종료 · 서버를 돌려 얼음을 녹이며 급냉"]], tip:"서버에 얼음 120g을 미리 담아 두세요. 얼음이 모두 녹지 않아도 괜찮고, 마지막에 한 번 저으면 온도와 농도가 고르게 맞습니다."},
+  {roast:"중약배전", name:"V60 투 푸어 클린 아이스", source:"단맛 · 클린컵 중심 · 총 260g", dripper:V60, grind:"중세분쇄", temp:92, dose:16, water:160, ice:100, mode:"ice", time:"2:15",
+   steps:[["0:00","48g 뜸"],["0:40","110g"],["1:10","160g"],["2:15","추출 종료 · 서버를 가볍게 저어 마무리"]], tip:"푸어를 2번으로 줄여 쓴맛을 덜고 단맛을 살린 레시피입니다. 중앙에서 바깥으로 천천히 나선형으로 부으세요."},
+
+  {roast:"중약배전", name:"칼리타 웨이브 급냉 아이스 5-Pulse", source:"플래시 브루 · 총 290g", dripper:KALITA, grind:"중간 분쇄", temp:93, dose:18, water:180, ice:110, mode:"ice", time:"2:40",
+   steps:[["0:00","40g 뜸"],["0:35","80g"],["1:05","120g"],["1:35","150g"],["2:05","180g"],["2:40","추출 종료 · 서버를 돌려 급냉"]], tip:"베드를 평평하게 유지하며 5회 균일하게 나눠 붓습니다. 얼음 110g은 서버에 먼저 담아 두세요."},
+  {roast:"중배전", name:"칼리타 155 라이트 아이스 3-Pour", source:"밸런스 · 단맛 중심 · 총 260g", dripper:KALITA, grind:"중간 분쇄", temp:92, dose:16, water:160, ice:100, mode:"ice", time:"2:30",
+   steps:[["0:00","48g 뜸"],["0:40","110g"],["1:15","160g"],["2:30","추출 종료 · 얼음이 녹을 때까지 가볍게 저으세요"]], tip:"중배전의 캐러멜 단맛과 바디가 얼음과 잘 어울립니다. 물이 마르기 전에 다음 푸어를 시작하세요."},
+
+  {roast:"약~중약배전", name:"하리오 스위치 급냉 하이브리드 아이스", source:"침출 + 드립 하이브리드 · 총 300g", dripper:"하리오 스위치", grind:"중세분쇄", temp:93, dose:20, water:180, ice:120, mode:"ice", time:"2:45",
+   steps:[["0:00","밸브 닫고 60g 뜸 + 침출"],["0:40","120g"],["1:20","180g까지 푸어"],["2:00","밸브 열고 드로다운 시작"],["2:45","추출 종료 · 서버를 돌려 급냉"]], tip:"밸브를 닫고 침출하는 동안 단맛이 안정적으로 추출됩니다. 얼음 120g을 서버에 담고 시작하세요."},
+  {roast:"중약~중배전", name:"하리오 스위치 풀 침출 스위트 아이스", source:"침출 중심 · 부드러운 단맛 · 총 280g", dripper:"하리오 스위치", grind:"중간 분쇄", temp:92, dose:18, water:170, ice:110, mode:"ice", time:"2:45",
+   steps:[["0:00","밸브 닫고 90g 뜸 + 가볍게 젓기"],["0:30","170g까지 푸어"],["1:45","밸브 열고 드로다운 시작"],["2:45","추출 종료 · 서버를 가볍게 저어 마무리"]], tip:"침출 시간이 길어 쓴맛 없이 둥글고 달콤한 컵이 됩니다. 산미가 강한 원두는 분쇄를 한 칸 굵게 하세요."},
+
+  {roast:"약~중약배전", name:"오리가미 급냉 아이스 3-Pour", source:"플래시 브루 · 총 280g", dripper:"오리가미 드리퍼", grind:"중세분쇄", temp:93, dose:18, water:170, ice:110, mode:"ice", time:"2:20",
+   steps:[["0:00","40g 뜸"],["0:35","110g (중앙→바깥 나선형)"],["1:10","170g (중앙 집중 푸어)"],["2:20","추출 종료 · 서버를 돌려 급냉"]], tip:"리브가 있는 콘형이라 흐름이 빠릅니다. 분쇄를 핫 레시피보다 살짝 곱게 맞추면 농도가 안정됩니다."},
+  {roast:"중약~중배전", name:"오리가미 스위트 아이스 슬로우 푸어", source:"진한 단맛 · 총 290g", dripper:"오리가미 드리퍼", grind:"중간 분쇄", temp:90, dose:19, water:170, ice:120, mode:"ice", time:"3:00",
+   steps:[["0:00","50g 뜸"],["0:40","110g"],["1:20","170g"],["2:30","드로다운 마무리"],["3:00","추출 종료 · 서버를 저어 급냉"]], tip:"온도를 낮추고 천천히 부어 쓴맛을 줄이고 단맛을 끌어냅니다. 얼음 120g으로 시원하고 마시기 편합니다."},
+
+  {roast:"약배전", name:"오레아 V4 플래시 브루 4-Pour", source:"Orea V4 · 총 280g", dripper:"오레아 V4", grind:"중세분쇄", temp:94, dose:18, water:170, ice:110, mode:"ice", time:"2:10",
+   steps:[["0:00","40g 뜸"],["0:30","90g"],["1:00","135g"],["1:25","170g"],["2:10","추출 종료 · 서버를 돌려 급냉"]], tip:"플랫 베드라 균일하게 추출됩니다. 작은 원으로 고르게 4회 나눠 붓고, 과일향이 강한 약배전에 어울립니다."},
+  {roast:"중약배전", name:"오레아 V4 클린 아이스 3-Pour", source:"클린컵 · 총 240g(1:16)", dripper:"오레아 V4", grind:"중간 분쇄", temp:92, dose:15, water:150, ice:90, mode:"ice", time:"2:20",
+   steps:[["0:00","45g 뜸"],["0:35","100g"],["1:10","150g"],["2:20","추출 종료 · 서버를 가볍게 저어 마무리"]], tip:"얼음을 적게 쓰는 대신 얼음이 천천히 녹으며 맛이 또렷하게 유지됩니다. 잡미 없는 깔끔한 컵을 원할 때 추천합니다."},
+
+  {roast:"약배전", name:"에이프릴 브루어 급냉 아이스 2-Pour", source:"April · 플래시 브루 · 총 250g", dripper:"에이프릴 브루어", grind:"중굵은 분쇄", temp:93, dose:16, water:160, ice:90, mode:"ice", time:"2:15",
+   steps:[["0:00","80g (원형 푸어)"],["0:35","160g (원형 푸어)"],["2:15","추출 종료 · 서버를 돌려 급냉"]], tip:"두 번에 나눠 붓는 간단한 방식입니다. 분쇄를 굵게 해 물빠짐이 늦어지지 않게 하세요."},
+  {roast:"약~중약배전", name:"에이프릴 브루어 하이브리드 침출 아이스", source:"침출 + 드립 · 총 290g", dripper:"에이프릴 브루어", grind:"굵은 분쇄", temp:92, dose:18, water:180, ice:110, mode:"ice", time:"2:45",
+   steps:[["0:00","90g 푸어 후 침출"],["0:45","180g까지 푸어"],["1:45","가벼운 스월링 후 드로다운"],["2:45","추출 종료 · 서버를 가볍게 저어 마무리"]], tip:"굵게 갈아 물에 담가 두는 시간을 길게 하면 쓴맛이 줄고 단맛이 풍부해집니다."},
+
+  {roast:"약~중약배전", name:"타임모어 B75 플래시 브루 3-Pour", source:"하이-클래리티 · 총 260g", dripper:"타임모어 B75", grind:"중세분쇄", temp:93, dose:17, water:160, ice:100, mode:"ice", time:"2:10",
+   steps:[["0:00","50g 뜸"],["0:35","110g"],["1:10","160g"],["2:10","추출 종료 · 서버를 돌려 급냉"]], tip:"물빠짐이 빠르므로 10초 안에 짧고 경쾌하게 붓습니다. 꽃향과 과일향이 선명한 컵이 됩니다."},
+  {roast:"중약~중배전", name:"타임모어 B75 단맛 4-Pour 아이스", source:"단맛 중심 · 총 250g", dripper:"타임모어 B75", grind:"중세~중간 분쇄", temp:90, dose:16, water:150, ice:100, mode:"ice", time:"2:30",
+   steps:[["0:00","40g 뜸"],["0:30","80g"],["1:00","120g"],["1:30","150g"],["2:30","추출 종료 · 서버를 가볍게 저어 마무리"]], tip:"낮은 온도로 4회 나눠 부어 단맛을 부각합니다. 신맛이 강하면 온도를 2도 올려 보세요."}
 ];
 var BLENDS = ["싱글 오리진","블렌드"];
 /* [이름, 밝은 색, 짙은 색, 글자색] */
@@ -1042,7 +1079,7 @@ var nativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && wind
 
 /* ───────── 앱 설정 (설정 탭) ───────── */
 /* 버전 표기: 안드로이드 build.gradle의 versionName과 맞춰 주세요 */
-var APP_VERSION = "1.0.0";
+var APP_VERSION = "1.8";
 /* 설정·칩은 별도 키에 저장하고 SYNC_KEYS로 기기 간 동기화. 마지막 동기화 시각은 기기별 값이라 동기화하지 않음 */
 var SETTINGS = "coffeeLog.settings.v1", CHIP_KEY = "coffeeLog.chips.v1", LAST_SYNC = "coffeeLog.lastSync.v1";
 function loadSettings(){
@@ -2845,7 +2882,10 @@ $("bestHint").addEventListener("click", function(e){
 });
 
 /* ───────── 추천 레시피 ───────── */
-var presetFilter = "전체", shown = [];
+var presetFilter = "전체", presetMode = "all", shown = [];
+/* 핫/아이스 필터: all=전체, hot=아이스가 아닌 레시피, ice=아이스 레시피 */
+var PRESET_MODES = [["all","전체"],["hot","핫"],["ice","아이스"]];
+function modeMatch(p, m){ return m === "ice" ? p.mode === "ice" : m === "hot" ? p.mode !== "ice" : true; }
 var RECIPES = "coffeeLog.recipes.v1";
 function loadRecipes(){
   try{
@@ -3334,9 +3374,11 @@ $("rSave").addEventListener("click", function(){
   });
   var p = {id:old ? old.id : uid(), name:name, source:old ? old.source : (rSource ? rSource + "에서 가져옴" : "직접 추가"), dripper:$("rDripper").value.trim(), grind:$("rGrind").value.trim(), roast:$("rRoast").value, temp:tempIn($("rTemp").value), dose:num($("rDose").value),
     water:num($("rWater").value), time:normTime($("rTime").value), mode:ice ? "ice" : "hot", ice:ice, steps:steps, tip:""};
-  var before = presetFilter;
+  var before = presetFilter, beforeMode = presetMode;
   if(!old || (presetFilter !== "내 레시피" && presetFilter !== dripperOf(p.dripper))) presetFilter = "전체";
-  if(!storeRecipes(old ? recipes.map(function(x){ return x.id === old.id ? p : x; }) : [p].concat(recipes))){ presetFilter = before; return; }
+  /* 방금 저장한 레시피가 현재 핫/아이스 필터 때문에 숨겨지지 않게 합니다 */
+  if(!modeMatch(p, presetMode)) presetMode = "all";
+  if(!storeRecipes(old ? recipes.map(function(x){ return x.id === old.id ? p : x; }) : [p].concat(recipes))){ presetFilter = before; presetMode = beforeMode; return; }
   resetRecipeBox();
   if(old){
     var card = $$("[data-recipe]").find(function(c){ return c.dataset.recipe === old.id; });
@@ -3356,9 +3398,14 @@ function renderPresets(){
   var options = ["전체"].concat(recipes.length ? ["내 레시피"] : [], kinds);
   if(options.indexOf(presetFilter) < 0) presetFilter = "전체";
   $("filters").innerHTML = options.map(function(f){ return '<button type="button" class="filter" aria-pressed="'+(f===presetFilter)+'" data-filter="'+esc(f)+'">'+esc(f)+"</button>"; }).join("");
+  if(!PRESET_MODES.some(function(m){ return m[0] === presetMode; })) presetMode = "all";
+  $("modeFilters").innerHTML = PRESET_MODES.map(function(m){ return '<button type="button" class="filter" aria-pressed="'+(m[0]===presetMode)+'" data-mode-filter="'+m[0]+'">'+m[1]+"</button>"; }).join("");
   shown = recipes.concat(PRESETS);
+  var visible = 0;
   $("presetList").innerHTML = shown.map(function(p,i){
     if(presetFilter === "내 레시피" ? !p.id : presetFilter !== "전체" && dripperOf(p.dripper) !== presetFilter) return "";
+    if(!modeMatch(p, presetMode)) return "";
+    visible++;
     var unit = function(v,u){ return v === "" ? "-" : v + u; };
     var nums = [["원두",unit(p.dose,"g")],["물",unit(p.water,"g")],["온도",tempText(p.temp)],["시간",p.time||"-"],["분쇄도",p.grind||"-"]];
     var source = [p.source, p.dripper, p.mode === "ice" ? "아이스 (얼음 " + p.ice + "g)" : ""].filter(Boolean).join(" · ");
@@ -3369,10 +3416,18 @@ function renderPresets(){
       (p.tip ? '<p class="tip">'+esc(p.tip)+"</p>" : "") +
       '<button type="button" class="btn accent" data-preset="'+i+'">이 레시피 복사해서 기록하기</button></article>';
   }).join("");
+  if(!visible){
+    var mt = presetMode === "ice" ? "아이스 " : presetMode === "hot" ? "핫 " : "";
+    $("presetList").innerHTML = '<p class="empty">' + (presetFilter === "내 레시피" ? "조건에 맞는 내 " + mt + "레시피가 없습니다." : "조건에 맞는 " + mt + "레시피가 없습니다.") + " 다른 필터를 눌러 보세요.</p>";
+  }
 }
 $("filters").addEventListener("click", function(e){
   var b = e.target.closest("[data-filter]"); if(!b) return;
   presetFilter = b.dataset.filter; renderPresets();
+});
+$("modeFilters").addEventListener("click", function(e){
+  var b = e.target.closest("[data-mode-filter]"); if(!b) return;
+  presetMode = b.dataset.modeFilter; renderPresets();
 });
 $("presetList").addEventListener("click", function(e){
   var del = e.target.closest("[data-del-recipe]");
