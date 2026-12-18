@@ -686,7 +686,7 @@ button.stat-row{cursor:pointer}
     <div class="card fold" id="bagBox">
       <div class="row-btns" id="bagScanRow" style="margin:14px 15px 0" hidden>
         <button type="button" class="btn accent" id="bagScan">카메라 스캔</button>
-        <button type="button" class="btn" id="bagPick">앨범에서 선택</button>
+        <button type="button" class="btn" id="bagPick">앨범에서 선택 (여러 장)</button>
       </div>
       <p class="hint" id="bagScanMsg" style="margin:6px 18px 0" aria-live="polite" hidden></p>
       <button type="button" class="fold-btn" id="bagBtn" aria-expanded="false" aria-controls="bagWrap">봉투 문구로 자동 채우기</button>
@@ -1079,7 +1079,7 @@ var nativeApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && wind
 
 /* ───────── 앱 설정 (설정 탭) ───────── */
 /* 버전 표기: 안드로이드 build.gradle의 versionName과 맞춰 주세요 */
-var APP_VERSION = "1.8";
+var APP_VERSION = "1.9";
 /* 설정·칩은 별도 키에 저장하고 SYNC_KEYS로 기기 간 동기화. 마지막 동기화 시각은 기기별 값이라 동기화하지 않음 */
 var SETTINGS = "coffeeLog.settings.v1", CHIP_KEY = "coffeeLog.chips.v1", LAST_SYNC = "coffeeLog.lastSync.v1";
 function loadSettings(){
@@ -2348,6 +2348,14 @@ function bagName(ML, out){
   return cands.filter(function(s){ return !BAG_BRAND.test(s); })[0] || out.origin || cands[0] || "";
 }
 /* OCR이 "K E N Y A", "R 0 a s t e d"처럼 한 글자씩 띄어 읽은 부분(3글자 이상)을 붙입니다 */
+/* 여러 장을 합칠 때 넣는 구분선("— 사진 2 —")은 분석에서 빼고, 사진별 글은 이 구분선으로 이어 붙입니다 */
+var BAG_PHOTO_SEP = /^\s*[-–—]+\s*사진\s*\d+\s*[-–—]+\s*$/;
+function joinBagTexts(texts){
+  var list = (Array.isArray(texts) ? texts : []).map(function(t){ return String(t == null ? "" : t).trim(); });
+  var shown = [];
+  list.forEach(function(t, i){ if(t) shown.push(list.length > 1 ? "— 사진 " + (i + 1) + " —\n" + t : t); });
+  return shown.join("\n\n");
+}
 function bagUnspace(line){
   return line.replace(/(^|\s)([A-Za-z0-9](?: [A-Za-z0-9]){2,})(?=\s|$|[:：.,;])/g, function(m, lead, run){ return lead + run.replace(/ /g, ""); });
 }
@@ -2358,7 +2366,7 @@ function parseBag(text){
     try{ t = t.normalize("NFKC"); }catch(e){}
     t = t.replace(/[ ​　\t]/g, " ");
     if(!t.trim()) return out;
-    var lines = t.split(/\r\n|\r|\n/).map(bagUnspace), nt = bagNotes(lines);
+    var lines = t.split(/\r\n|\r|\n/).map(function(l){ return BAG_PHOTO_SEP.test(l) ? "" : bagUnspace(l); }), nt = bagNotes(lines);
     var ML = lines.map(function(l, i){ return nt.used[i] ? "" : l; }), W = ML.join("\n").toLowerCase();
     out.notes = nt.value;
     out.roastDate = bagRoastDate(ML);
@@ -2589,11 +2597,19 @@ function runBagScan(method, startMsg, retryHint, permHint){
   p.then(function(res){
     res = res || {};
     if(res.cancelled){ bagScanSay(""); return; }
-    var text = String(res.text || "").trim();
-    if(!text){ bagScanSay("글자를 읽지 못했어요. " + retryHint); return; }
+    /* 앨범에서 여러 장을 고르면 사진별 글(texts)을 구분선으로 이어 붙여 한 번에 분석합니다 */
+    var multi = Array.isArray(res.texts);
+    var text = multi ? joinBagTexts(res.texts) : String(res.text || "").trim();
+    var picked = multi ? (Number(res.picked) || res.texts.length) : 1;
+    var read = multi ? res.texts.filter(function(t){ return String(t || "").trim(); }).length : (text ? 1 : 0);
+    var info = "";
+    if(multi && picked > 1){
+      info = "사진 " + picked + "장 중 " + read + "장에서 글을 읽었어요" + (picked > 5 ? " (앞의 5장만 읽어요)" : "") + ". ";
+    }
+    if(!text){ bagScanSay(info + "글자를 읽지 못했어요. " + retryHint); return; }
     $("bagText").value = text;
     var n = applyBagResult(parseBag(text));
-    bagScanSay(n ? n + "개 항목을 채웠어요. 확인 후 원두 저장을 눌러 주세요." : "글자는 읽었지만 항목을 찾지 못했어요. 아래 '봉투 문구로 자동 채우기'에서 읽은 글을 확인하고 직접 고쳐 주세요.");
+    bagScanSay(info + (n ? n + "개 항목을 채웠어요. 확인 후 원두 저장을 눌러 주세요." : "글자는 읽었지만 항목을 찾지 못했어요. 아래 '봉투 문구로 자동 채우기'에서 읽은 글을 확인하고 직접 고쳐 주세요."));
   }).catch(function(err){
     var m = String((err && (err.message || err.errorMessage)) || err || "");
     if(/denied|permission|권한/i.test(m)) bagScanSay(permHint);
@@ -2611,7 +2627,7 @@ $("bagScan").addEventListener("click", function(){
   runBagScan("scanBag", "카메라로 원두 봉투를 찍어 주세요…", "밝은 곳에서 글자가 또렷하게 보이도록 다시 찍어 주세요.", "카메라 권한이 필요해요. 휴대폰 설정 > 앱 > 브루잉 노트 > 권한에서 카메라를 허용해 주세요.");
 });
 $("bagPick").addEventListener("click", function(){
-  runBagScan("pickBag", "앨범에서 원두 봉투 사진을 골라 주세요…", "글자가 또렷하게 보이는 다른 사진을 골라 주세요.", "사진을 읽을 권한이 없어요. 다시 시도해 주세요.");
+  runBagScan("pickBag", "앨범에서 원두 봉투 사진을 골라 주세요 (앞·뒷면 등 최대 5장)…", "글자가 또렷하게 보이는 다른 사진을 골라 주세요.", "사진을 읽을 권한이 없어요. 다시 시도해 주세요.");
 });
 $("bagClear").addEventListener("click", function(){ $("bagText").value = ""; $("bagMsg").textContent = ""; $("bagText").focus(); });
 

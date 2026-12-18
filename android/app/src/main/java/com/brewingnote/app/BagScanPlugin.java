@@ -24,11 +24,14 @@ import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions;
+import com.getcapacitor.JSArray;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * 원두 봉투 스캔: 카메라로 한 장 찍거나(scanBag) 앨범에서 한 장 고르면(pickBag),
+ * 원두 봉투 스캔: 카메라로 한 장 찍거나(scanBag) 앨범에서 최대 5장을 고르면(pickBag),
  * 기기 안에서 ML Kit 한국어 문자 인식을 돌려 글만 돌려줍니다.
  * 카메라 사진은 앱 캐시의 임시 파일로만 존재하며, 성공·실패·취소·예외 어느 경로든 읽은 직후 바로 지웁니다.
  * 앨범에서 고른 사진은 복사·저장하지 않고 시스템이 준 주소로 읽기만 합니다(별도 저장소 권한 없음).
@@ -41,6 +44,8 @@ public class BagScanPlugin extends Plugin {
 
     private static final String FILE_PREFIX = "bag_scan_";
     private static final String STATE_PHOTO_PATH = "bagScanPhotoPath";
+    /** 앨범에서 한 번에 읽을 최대 사진 수 (앞면·뒷면·옆면 라벨 정도면 충분) */
+    static final int MAX_PICK = 5;
 
     /** 촬영 중인 임시 사진 (한 번에 한 장만) */
     private File photoFile;
@@ -131,7 +136,7 @@ public class BagScanPlugin extends Plugin {
         recognizeImage(call, Uri.fromFile(photoFile), true);
     }
 
-    /** 앨범(시스템 포토 피커)에서 사진 한 장 고르기: 별도 저장소 권한이 필요 없습니다 */
+    /** 앨범(시스템 포토 피커)에서 사진 여러 장(최대 5장) 고르기: 별도 저장소 권한이 필요 없습니다 */
     @PluginMethod
     public void pickBag(PluginCall call) {
         try {
@@ -139,10 +144,19 @@ public class BagScanPlugin extends Plugin {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
                 intent.setType("image/*");
+                int max = MAX_PICK;
+                try {
+                    max = Math.min(MAX_PICK, MediaStore.getPickImagesMaxLimit());
+                } catch (RuntimeException ignored) {
+                    // 한도를 못 읽으면 기본값(5) 사용
+                }
+                // EXTRA_PICK_IMAGES_MAX는 2 이상이어야 하며, 1이면 단일 선택으로 둡니다
+                if (max > 1) intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, max);
             } else {
                 intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("image/*");
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             }
             startActivityForResult(call, intent, "pickResult");
         } catch (ActivityNotFoundException e) {
@@ -156,17 +170,86 @@ public class BagScanPlugin extends Plugin {
     private void pickResult(PluginCall call, ActivityResult result) {
         if (call == null) return;
         Intent data = result.getData();
-        Uri uri = data == null ? null : data.getData();
-        if (uri == null && data != null && data.getClipData() != null && data.getClipData().getItemCount() > 0) {
-            uri = data.getClipData().getItemAt(0).getUri();
+        List<Uri> uris = new ArrayList<>();
+        int picked = 0;
+        if (result.getResultCode() == Activity.RESULT_OK && data != null) {
+            ClipData clip = data.getClipData();
+            if (clip != null) {
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    Uri u = clip.getItemAt(i).getUri();
+                    if (u == null) continue;
+                    picked++;
+                    if (uris.size() < MAX_PICK) uris.add(u);
+                }
+            }
+            if (uris.isEmpty() && data.getData() != null) {
+                picked = 1;
+                uris.add(data.getData());
+            }
         }
-        if (result.getResultCode() != Activity.RESULT_OK || uri == null) {
+        if (uris.isEmpty()) {
             JSObject ret = new JSObject();
             ret.put("cancelled", true);
             call.resolve(ret);
             return;
         }
-        recognizeImage(call, uri, false);
+        final TextRecognizer recognizer;
+        try {
+            recognizer = TextRecognition.getClient(new KoreanTextRecognizerOptions.Builder().build());
+        } catch (RuntimeException e) {
+            call.reject("글자 인식을 시작하지 못했습니다");
+            return;
+        }
+        recognizeEach(call, recognizer, uris, 0, new ArrayList<>(), 0, picked);
+    }
+
+    /**
+     * 고른 사진을 한 장씩 차례로 읽습니다(동시에 돌리면 메모리를 많이 써서 순서대로 처리).
+     * 한 장이 실패해도 나머지는 계속 읽고, 모두 끝나면 { texts, text, picked, read, failed }로 응답합니다.
+     * 한 장도 못 읽었을 때만 실패로 돌려줍니다.
+     */
+    private void recognizeEach(PluginCall call, TextRecognizer recognizer, List<Uri> uris, int index, List<String> texts, int failed, int picked) {
+        if (index >= uris.size()) {
+            recognizer.close();
+            if (texts.isEmpty() && failed > 0) {
+                call.reject("사진을 읽지 못했습니다");
+                return;
+            }
+            JSArray arr = new JSArray();
+            StringBuilder joined = new StringBuilder();
+            for (String t : texts) {
+                arr.put(t);
+                if (joined.length() > 0) joined.append("\n\n");
+                joined.append(t);
+            }
+            JSObject ret = new JSObject();
+            ret.put("texts", arr);
+            ret.put("text", joined.toString());
+            ret.put("picked", picked);
+            ret.put("read", texts.size());
+            ret.put("failed", failed);
+            call.resolve(ret);
+            return;
+        }
+        InputImage image;
+        try {
+            image = InputImage.fromFilePath(getContext(), uris.get(index));
+        } catch (IOException | RuntimeException e) {
+            recognizeEach(call, recognizer, uris, index + 1, texts, failed + 1, picked);
+            return;
+        }
+        try {
+            recognizer
+                .process(image)
+                .addOnSuccessListener(visionText -> {
+                    String t = visionText.getText();
+                    texts.add(t == null ? "" : t);
+                    recognizeEach(call, recognizer, uris, index + 1, texts, failed, picked);
+                })
+                .addOnFailureListener(e -> recognizeEach(call, recognizer, uris, index + 1, texts, failed + 1, picked));
+        } catch (RuntimeException e) {
+            recognizeEach(call, recognizer, uris, index + 1, texts, failed + 1, picked);
+        }
     }
 
     /** 카메라·앨범 공통: 한국어 문자 인식을 돌려 { text }로 응답합니다. deleteTemp가 true면 끝난 뒤 임시 사진을 지웁니다 */
